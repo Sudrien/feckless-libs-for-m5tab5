@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: MIT
+version: "0.10.2"
+description: >-
+  Is a launcher above this firmware, and the way back to it: the decision
+  from three facts about the partition table (installed in a launcher's
+  slot, an ELF the launcher loaded, or flashed on its own), and the restart
+  or boot-slot choice that returns to it.
+url: https://github.com/Sudrien/feckless-libs-for-m5tab5
+license: MIT
+
+dependencies:
+  idf:
+    version: ">=5.4.2"

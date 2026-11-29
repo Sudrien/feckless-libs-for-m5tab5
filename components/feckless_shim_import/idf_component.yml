@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: MIT
+version: "0.10.2"
+description: >-
+  Import of saved Wi-Fi networks from an alternate launcher
+  (bmorcelli/Launcher, "M5Launcher") that shares the board: on the shim
+  side of an app's standalone .bin, once, before the radio starts, it reads
+  that launcher's config.conf, recovers the build-time key from the
+  launcher's own image, decrypts the owner's passphrases and saves them to
+  the feckless credential store. Nothing joins a network or is logged.
+url: https://github.com/Sudrien/feckless-libs-for-m5tab5
+license: MIT
+
+dependencies:
+  idf:
+    version: ">=6.0"
+  espressif/cjson:
+    version: "^1.7.19"

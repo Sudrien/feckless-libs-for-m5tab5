@@ -5483,3 +5483,42 @@ u-defeatist-0053). The box answers it, copying at most 8 out.
 
 *Tested:* box_calls_test checks two leases copied, and a buffer outside
 the box refused. boxcalls_names.txt was regenerated.
+
+### u-feckless-0089 -- the launcher layer, and the Wi-Fi import, as components
+
+Defeatist carried three things in its own `main/` that are the shim's, not
+the player's, and that every standalone app's `.bin` wants the same way:
+the launcher-presence decision (8067) and the import of saved Wi-Fi from an
+alternate launcher sharing the board (8068). They move here, so "is a
+launcher above me, and extract its Wi-Fi if so" is feckless's to answer.
+
+- **`feckless_launcher`**: `feckless_launcher_kind()` / `_present()` /
+  `_exit()`, from three partition-table facts
+  (`feckless_launcher_decide()`, host-tested in `test/`), and a weak
+  `feckless_launcher_before_restart()` a boxed app overrides. This is
+  defeatist's `launcherpresence.h` + `launcher.c`, renamed. `app_update`
+  and `spi_flash` are PRIV, as the header exposes only an enum: a boxed ELF
+  that requires it resolves the esp_ota/esp_partition calls against its own
+  `absent.c` fakes, exactly as defeatist's `launcher.c` did when it was in
+  the ELF.
+
+- **`feckless_shim_import`**: `feckless_shim_import_launcher_wifi(nvs_ns)`,
+  defeatist's `shim_import.c` with its vendored AES-128/base64 and the
+  run-time key recovery, unchanged but for the renamed launcher calls.
+  Shim-only -- a boxed app never links it. It reads the alternate
+  launcher's `config.conf`, recovers the build-time key from that
+  launcher's own image, decrypts the owner's passphrases and saves them
+  through `wifistore_save()`. Nothing joins a network or is logged.
+
+Both are the owner's own on-device data: the device's own flash, the
+owner's own networks, migrated between two firmwares the owner installed.
+
+Defeatist drops its four files and the `launcherpresencetest.c` (this
+component's `test/` has it) in its own patch; errant adds the import in
+another. Each app that takes these names its new pin(s) in its manifest and
+re-resolves its lock.
+
+*Checked:* `make -C components/feckless_launcher/test`, 7 checks passing.
+The import `.c` is defeatist's, changed only by the mechanical rename of
+the launcher calls (verified by grep). *Not checked:* an ESP-IDF build of
+either component (they build only inside an app); the import on a board.
