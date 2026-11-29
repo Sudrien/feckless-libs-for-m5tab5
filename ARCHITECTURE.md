@@ -5522,3 +5522,28 @@ re-resolves its lock.
 The import `.c` is defeatist's, changed only by the mechanical rename of
 the launcher calls (verified by grep). *Not checked:* an ESP-IDF build of
 either component (they build only inside an app); the import on a board.
+### u-feckless-0090 -- the saved-network store is not keyed to any app
+
+Every firmware on a board shares one saved-network list, and until now
+each named the namespace it lived in -- all of them picked "defeatist", so
+the shared store was keyed to an app that is only one of its users. The
+store's namespace is app-neutral now.
+
+- `WIFISTORE_NS` ("wifistore") is the fixed, shared namespace, and passing
+  NULL to `wifistore_init()` uses it. That was already the default; what is
+  new is that every firmware is meant to do so rather than name its own.
+- `wifistore_migrate_from(old_ns)` moves a list saved under an app's old
+  namespace into the current one, once: it copies that namespace's "nets"
+  blob in only when this store is still empty, and leaves the source as it
+  was. Safe to call every boot. `feckless_net_start` gains `migrate_from_ns`
+  and calls it after `wifistore_init`, so an app sets `nvs_ns = NULL` and
+  `migrate_from_ns = "defeatist"` and its saved networks follow it to the
+  shared store with nothing lost.
+
+The credential blob is the only thing that moves; an app's other keys in
+its own namespace stay where they are. The source blob is left in place, so
+a board rolled back to an older firmware still finds its networks.
+
+*Checked:* `make -C components/feckless_network_handler/test` (10088
+checks). The migration path is `#ifndef WIFISTORE_HOST`, so it is not in
+that run. *Not checked:* an ESP-IDF build; the migration on a board.

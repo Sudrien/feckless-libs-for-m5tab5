@@ -46,7 +46,7 @@ static const feckless_net_hooks_t hooks = {
 };
 
 nvs_flash_init();
-wifistore_init("myapp");            /* your NVS namespace */
+wifistore_init(NULL);               /* the shared, app-neutral store */
 feckless_net_set_hooks(&hooks);     /* before wifi_init() and ethernet_init() */
 wifi_init(exp2);                    /* the PI4IOE at 0x44 */
 ethernet_init();                    /* before your USB host starts */

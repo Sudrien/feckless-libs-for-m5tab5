@@ -68,6 +68,16 @@
 
 #include "esp_err.h"
 
+/*
+ * The store's namespace is not keyed to any app (u-feckless-0090). One
+ * board runs several firmwares off one NVS partition and they all want the
+ * same saved-network list, so the list lives in a fixed, app-neutral
+ * namespace: pass NULL to wifistore_init() to use it. An app that once kept
+ * the list under its own namespace migrates it once with
+ * wifistore_migrate_from() (feckless_net_start's migrate_from_ns).
+ */
+#define WIFISTORE_NS  "wifistore"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -107,11 +117,24 @@ typedef struct {
  * unreadable namespace leaves an empty list and logs once.
  *
  * `nvs_ns` is the NVS namespace the list lives in, at most 15
- * characters; NULL or "" is "wifistore". The record is one blob under
- * the key "nets", so the namespace can be shared with the application's
- * own keys as long as none of them is called that.
+ * characters; NULL or "" is the shared, app-neutral WIFISTORE_NS, which is
+ * what every firmware on a board should use so they share one list. The
+ * record is one blob under the key "nets", so a namespace can be shared
+ * with an application's own keys as long as none of them is called that.
  */
 void wifistore_init(const char *nvs_ns);
+
+/*
+ * One-time move of a list saved under another namespace into the current
+ * one. For a firmware that once kept the list under its own (app) namespace
+ * and now uses the shared WIFISTORE_NS: it copies that namespace's "nets"
+ * blob into this store, but only when this store is still empty, so it
+ * never clobbers a list already here. The source namespace is left exactly
+ * as it was -- non-destructive, and safe to call every boot. Call after
+ * wifistore_init(). A NULL/"" old_ns, or one equal to the current
+ * namespace, does nothing. Returns the number of records moved.
+ */
+int wifistore_migrate_from(const char *old_ns);
 
 /* How many records are held, 0..WIFISTORE_MAX. */
 int wifistore_count(void);

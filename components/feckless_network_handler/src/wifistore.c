@@ -27,7 +27,7 @@ static const char *TAG = "tab5_wifi";
  * launcher every firmware on the board shares one nvs partition, and
  * only the namespace keeps their data apart, so it is the caller's to
  * name. NVS allows 15 characters. */
-#define WIFISTORE_DEFAULT_NS "wifistore"
+#define WIFISTORE_DEFAULT_NS WIFISTORE_NS   /* u-feckless-0090: app-neutral, in the header */
 static char s_ns[16] = WIFISTORE_DEFAULT_NS;
 #define NVS_NAMESPACE   s_ns
 #define NVS_BLOB_KEY    "nets"
@@ -203,6 +203,48 @@ void wifistore_init(const char *nvs_ns)
     LOCK();
     store_read();
     UNLOCK();
+}
+
+int wifistore_migrate_from(const char *old_ns)
+{
+#ifdef WIFISTORE_HOST
+    (void)old_ns;
+    return 0;
+#else
+    if (!s_ready || !old_ns || !old_ns[0]) return 0;
+    if (strcmp(old_ns, s_ns) == 0) return 0;      /* already the one we use */
+
+    LOCK();
+    if (s_count > 0) { UNLOCK(); return 0; }       /* a list is here; leave it */
+
+    nvs_handle_t h;
+    if (nvs_open(old_ns, NVS_READONLY, &h) != ESP_OK) { UNLOCK(); return 0; }
+    uint8_t buf[sizeof(uint32_t) + sizeof(s_net)];
+    size_t len = sizeof(buf);
+    const esp_err_t err = nvs_get_blob(h, NVS_BLOB_KEY, buf, &len);
+    nvs_close(h);
+    if (err != ESP_OK || len != sizeof(buf)) { memset(buf, 0, sizeof(buf)); UNLOCK(); return 0; }
+
+    uint32_t n;
+    memcpy(&n, buf, sizeof(n));
+    if (n > WIFISTORE_MAX) n = WIFISTORE_MAX;
+    memcpy(s_net, buf + sizeof(n), sizeof(s_net));
+    s_count = (int)n;
+    memset(buf, 0, sizeof(buf));
+    for (int i = 0; i < s_count; i++) {
+        s_net[i].ssid[WIFISTORE_SSID_MAX]     = '\0';
+        s_net[i].secret[WIFISTORE_SECRET_MAX] = '\0';
+    }
+
+    /* Persist under the new namespace so the move survives the source being
+     * cleared later; the source blob itself is left untouched. */
+    const esp_err_t w = store_write();
+    const int moved = s_count;
+    UNLOCK();
+    ESP_LOGI(TAG, "migrated %d saved network%s from '%s'%s", moved,
+             moved == 1 ? "" : "s", old_ns, w == ESP_OK ? "" : " (not persisted)");
+    return moved;
+#endif
 }
 
 int wifistore_count(void)

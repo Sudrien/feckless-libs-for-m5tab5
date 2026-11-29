@@ -119,7 +119,8 @@ typedef struct {
     struct i2c_master_dev_t *exp2;      /* tab5io_exp2(): the C6's power and reset */
     esp_err_t (*usb_register_class)(const char *name, feckless_net_usb_class_fn fn);
     void (*usb_set_config_select)(feckless_net_config_fn fn);   /* usbhost_set_config_select */
-    const char *nvs_ns;                 /* the saved networks' namespace; NULL: wifistore's default */
+    const char *nvs_ns;                 /* the saved networks' namespace; NULL: the shared WIFISTORE_NS */
+    const char *migrate_from_ns;        /* u-feckless-0090: one-time import from an app's old namespace; NULL: none */
 } feckless_net_start_t;
 esp_err_t feckless_net_start(const feckless_net_start_t *cfg);
 

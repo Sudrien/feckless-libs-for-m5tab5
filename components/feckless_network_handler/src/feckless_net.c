@@ -57,6 +57,8 @@ esp_err_t feckless_net_start(const feckless_net_start_t *cfg)
     if (s_started) return ESP_OK;
     if (!cfg || !cfg->exp2 || !cfg->usb_register_class) return ESP_ERR_INVALID_ARG;
     wifistore_init(cfg->nvs_ns);
+    if (cfg->migrate_from_ns && cfg->migrate_from_ns[0])
+        (void)wifistore_migrate_from(cfg->migrate_from_ns);   /* u-feckless-0090 */
     if (cfg->usb_set_config_select) cfg->usb_set_config_select(ethcfg_select);
     feckless_net_hooks_t h = *feckless_net_hooks();
     h.usb_register_class = cfg->usb_register_class;
