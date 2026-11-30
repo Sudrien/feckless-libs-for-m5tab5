@@ -5632,3 +5632,29 @@ longest path the caller can name opens. Freed after `f_open` copies it.
 
 *Checked:* syntax against stubs; the network suite still passes. *Not
 checked:* an ESP-IDF build; a board -- but this is the line the log caught.
+
+### u-feckless-0094 -- say when USB configuration selection is compiled out
+
+`enum_filter` -- and so `usbhost_set_config_select()`, which `feckless_net`
+uses to put a Realtek RTL8152/8153 into its CDC-ECM configuration (ethcfg.h)
+-- is behind `CONFIG_USB_HOST_ENABLE_ENUM_FILTER_CALLBACK`. A component cannot
+set that option, so each project's sdkconfig must; when it does not, the
+filter is compiled out silently and the adapter is left in configuration 1,
+where it speaks only Realtek's vendor protocol and the ECM driver reports
+`No ECM interface found ... ignore it`. That was an mDNS probe (and errant,
+and lothesome) built without the option: the dongle never came up, with no
+hint why.
+
+`usbhost` now logs, at install, when the option is off:
+
+    USB configuration selection OFF: set CONFIG_USB_HOST_ENABLE_ENUM_FILTER_CALLBACK=y,
+    or a multi-config adapter (RTL8152/8153) stays in its vendor configuration
+
+so the missing option shows up in the same boot log as the failed
+enumeration. defeatist, avoidant and jinxed already set it; errant adds it in
+u-errant-0015. An app with no USB Ethernet can leave it off and ignore the
+line.
+
+*Checked:* the message is `#ifndef` the same option the filter is `#ifdef`,
+so it prints exactly when the filter is absent. *Not checked:* an ESP-IDF
+build.

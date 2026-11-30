@@ -319,6 +319,18 @@ static esp_err_t bring_up(void)
     /* 5100: the proof the sdkconfig took. */
     ESP_LOGI(TAG, "USB transfer buffers and descriptor lists in PSRAM");
 #endif
+#ifndef CONFIG_USB_HOST_ENABLE_ENUM_FILTER_CALLBACK
+    /* u-feckless-0094: without the enum filter, usbhost_set_config_select()
+     * is dead -- a device is left in the configuration the stack picks
+     * (always the first). A multi-config adapter such as the RTL8152/8153
+     * (vendor protocol in configuration 1, CDC-ECM in 2) then stays in 1 and
+     * the ECM driver finds no interface ("No ECM interface found ... ignore
+     * it"). The option is a project sdkconfig one; a component cannot set it,
+     * so this says so where the plug-in is already being watched. */
+    ESP_LOGW(TAG, "USB configuration selection OFF: set "
+                  "CONFIG_USB_HOST_ENABLE_ENUM_FILTER_CALLBACK=y, or a multi-config "
+                  "adapter (RTL8152/8153) stays in its vendor configuration");
+#endif
 
     if (xTaskCreatePinnedToCore(usb_lib_task, "usb_lib", 4096, NULL, 5, NULL, USBHOST_CORE) != pdPASS) {
         return ESP_ERR_NO_MEM;
