@@ -2657,10 +2657,10 @@ special values. `box_calls_test` calls `sqrt`, `pow`, `atan2`, `ldexp`,
 `lround` and `log(-1)` through the table and checks all 21 names are
 present.
 
-*Still open:* the build cannot tell that an ABI name is missing from
-the box's table, so the load is the first place that shows up. A names
-file that the host test checks against the table, and that boxcheck
-reads, would catch it at build time.
+*Closed by u-feckless-0026:* `boxcalls_names.txt` lists the box table's
+names, `boxcheck.cmake` fails a boxed ELF that imports one in neither it
+nor `inapp.txt`, and the host test keeps the file and the table in step --
+so a missing name is caught at build, not at load.
 
 ### u-feckless-0026 -- esp_err_to_name, and the build checks what the box answers
 
@@ -5547,3 +5547,28 @@ a board rolled back to an older firmware still finds its networks.
 *Checked:* `make -C components/feckless_network_handler/test` (10088
 checks). The migration path is `#ifndef WIFISTORE_HOST`, so it is not in
 that run. *Not checked:* an ESP-IDF build; the migration on a board.
+
+### u-feckless-0091 -- the migration clears the old credential blob
+
+u-feckless-0090 left the source list in place after moving it to the shared
+store, for rollback. The cost is a Wi-Fi passphrase sitting in a namespace
+nothing reads any more. `wifistore_migrate_from()` now clears it: after the
+moved list is persisted under the new namespace, it erases the source's
+"nets" key -- only that key, never the whole namespace, which still holds
+the app's own settings (defeatist keeps its own keys under "defeatist").
+
+The erase runs only after a verified persist (`store_write()` returned OK
+and something moved), so a write failure keeps the source rather than losing
+it. The call stays safe to run every boot: the second finds the source key
+gone and the target non-empty, and does nothing. The log gains
+`, source cleared`. The trade-off is that a board rolled back to firmware
+that read the old namespace finds no saved networks there and asks for them
+again -- the networks are not lost, they are in the shared store, but the
+old firmware does not look there.
+
+*Checked:* `make -C components/feckless_network_handler/test` (10088
+checks). The erase is in the `#ifndef WIFISTORE_HOST` path, so not in that
+run. *Not checked:* an ESP-IDF build; the erase on a board.
+
+(Also: the u-feckless-0017 note's "*Still open*" about build-time ABI-name
+checking was stale -- u-feckless-0026 closed it; the line now says so.)

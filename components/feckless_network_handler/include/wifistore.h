@@ -129,9 +129,11 @@ void wifistore_init(const char *nvs_ns);
  * one. For a firmware that once kept the list under its own (app) namespace
  * and now uses the shared WIFISTORE_NS: it copies that namespace's "nets"
  * blob into this store, but only when this store is still empty, so it
- * never clobbers a list already here. The source namespace is left exactly
- * as it was -- non-destructive, and safe to call every boot. Call after
- * wifistore_init(). A NULL/"" old_ns, or one equal to the current
+ * never clobbers a list already here. Once the copy is persisted it clears
+ * the source's "nets" key -- only that key, never the namespace, which may
+ * still hold the app's own settings -- so no passphrase lingers where
+ * nothing reads it (u-feckless-0091). Safe to call every boot: the second
+ * call finds nothing to move. A NULL/"" old_ns, or one equal to the current
  * namespace, does nothing. Returns the number of records moved.
  */
 int wifistore_migrate_from(const char *old_ns);

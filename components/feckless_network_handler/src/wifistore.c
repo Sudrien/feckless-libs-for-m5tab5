@@ -240,9 +240,25 @@ int wifistore_migrate_from(const char *old_ns)
      * cleared later; the source blob itself is left untouched. */
     const esp_err_t w = store_write();
     const int moved = s_count;
+    bool erased = false;
+    if (w == ESP_OK && moved > 0) {
+        /* u-feckless-0091: the move is persisted under the new namespace, so
+         * the old credential blob is cleared -- only the "nets" key, never
+         * the namespace, which may still hold the app's own settings. A
+         * passphrase does not linger in a namespace nothing reads any more.
+         * Done only after a verified persist, so a failure here keeps the
+         * source rather than losing it. */
+        nvs_handle_t eh;
+        if (nvs_open(old_ns, NVS_READWRITE, &eh) == ESP_OK) {
+            const esp_err_t e = nvs_erase_key(eh, NVS_BLOB_KEY);
+            if (e == ESP_OK) { (void)nvs_commit(eh); erased = true; }
+            nvs_close(eh);
+        }
+    }
     UNLOCK();
-    ESP_LOGI(TAG, "migrated %d saved network%s from '%s'%s", moved,
-             moved == 1 ? "" : "s", old_ns, w == ESP_OK ? "" : " (not persisted)");
+    ESP_LOGI(TAG, "migrated %d saved network%s from '%s'%s%s", moved,
+             moved == 1 ? "" : "s", old_ns, w == ESP_OK ? "" : " (not persisted)",
+             erased ? ", source cleared" : "");
     return moved;
 #endif
 }
