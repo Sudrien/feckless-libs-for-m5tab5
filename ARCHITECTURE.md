@@ -5617,3 +5617,18 @@ with a host `storage_writer` fake, and under ThreadSanitizer; `storage_write.c`
 syntax-checks against stubs; wifistore's 10088 checks still pass. *Not
 checked:* an ESP-IDF build; the speed on a board (the probe measured the
 primitive, not this wrapper).
+
+### u-feckless-0093 -- the writer's FatFs path is sized to the path, not 64
+
+u-feckless-0092's `storage_writer_open()` built the FatFs path into a 64-byte
+stack buffer, so a real download path --
+
+    /sd/Podcasts/.partial/WILDsound_ The Film Podcast/2026-11-29 EP. 1903_ ... .part
+
+-- was rejected "path too long" and the download could not open its file. The
+buffer is now malloc'd to `strlen(path) + 16`, so there is no cap of our own:
+FatFs sets no total-path maximum (it parses one component at a time), so the
+longest path the caller can name opens. Freed after `f_open` copies it.
+
+*Checked:* syntax against stubs; the network suite still passes. *Not
+checked:* an ESP-IDF build; a board -- but this is the line the log caught.

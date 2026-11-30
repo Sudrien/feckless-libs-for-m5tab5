@@ -134,12 +134,6 @@ storage_writer_t *storage_writer_open(const char *path, const char *mode, storag
     const int drive = storage_ff_drive(id);
     if (drive < 0) { ESP_LOGW(TAG, "storage_writer_open(%s): volume not mounted", path); return NULL; }
 
-    char ffp[64];
-    if (!ff_path(drive, storage_mount_path(id), path, ffp, sizeof(ffp))) {
-        ESP_LOGW(TAG, "storage_writer_open(%s): path too long", path);
-        return NULL;
-    }
-
     BYTE fl;
     bool append = false;
     if      (!strcmp(mode, "wb"))  fl = FA_CREATE_ALWAYS | FA_WRITE;
@@ -165,16 +159,30 @@ storage_writer_t *storage_writer_open(const char *path, const char *mode, storag
     }
     if (!w->buf) { free(w); return NULL; }
 
+    /* The FatFs path ("N:" + the path under the mount) is sized to the path
+     * itself, not a fixed cap -- FatFs sets no total-path maximum (it parses
+     * one component at a time), so the longest path the caller can name is
+     * the longest this opens. */
+    const size_t ffp_cap = strlen(path) + 16;   /* drive digits + "N:/" + NUL */
+    char *ffp = malloc(ffp_cap);
+    if (!ffp) { heap_caps_free(w->buf); free(w); return NULL; }
+    if (!ff_path(drive, storage_mount_path(id), path, ffp, ffp_cap)) {
+        ESP_LOGW(TAG, "storage_writer_open(%s): path mapping failed", path);
+        free(ffp); heap_caps_free(w->buf); free(w); return NULL;
+    }
+
     storage_io_acquire(cls);
     FRESULT r = f_open(&w->fil, ffp, fl);
     if (r == FR_OK && append) w->end = (uint64_t)f_size(&w->fil);
     storage_io_release();
     if (r != FR_OK) {
         ESP_LOGW(TAG, "storage_writer_open: f_open(%s) = %d", ffp, r);
+        free(ffp);
         heap_caps_free(w->buf);
         free(w);
         return NULL;
     }
+    free(ffp);
 
     w->cls = cls;
     return w;
