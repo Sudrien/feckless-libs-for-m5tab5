@@ -33,6 +33,7 @@
 #include "lwip/opt.h"           /* TCP_WND, in the timing line */
 #include "sdkconfig.h"
 #include "storage_io.h"
+#include "storage_write.h"   /* u-feckless-0092: raw fast writes */
 
 static const char *TAG = "feckless_fetch";
 
@@ -422,12 +423,11 @@ typedef struct { uint8_t *p; int len; int seg; int64_t off; int64_t end; } wr_it
 static struct {
     QueueHandle_t     full, free_;
     SemaphoreHandle_t done;
-    FILE             *f;
+    storage_writer_t *w;              /* u-feckless-0092: raw fast writer */
     volatile bool     err;
     volatile int      err_no;
     volatile int64_t  put;                  /* bytes written */
     volatile int64_t  t_lease, t_write;
-    int64_t           pos;                  /* where the file is; -1 unknown */
     seg_t             seg[DL_SEGS_MAX];
     int               nseg;
     int64_t           total, since_map;
@@ -450,42 +450,30 @@ static struct {
  */
 static bool wr_out(int seg, const uint8_t *p, int len, int64_t off)
 {
-    for (int done = 0; done < len; ) {
-        const int n = len - done < DL_CHUNK ? len - done : DL_CHUNK;
-        const int64_t t0 = esp_timer_get_time();
-        storage_io_acquire(STORAGE_IO_BACKGROUND);
-        const int64_t t1 = esp_timer_get_time();
-        /* fseek() takes a long, so past 2 GB it cannot be asked; such a
-         * file is kept to one segment, which never seeks. */
-        const int64_t at_off = off + done;
-        bool at = at_off == s_wr.pos;
-        if (!at && at_off <= LONG_MAX) at = fseek(s_wr.f, (long)at_off, SEEK_SET) == 0;
-        const size_t put = at ? fwrite(p + done, 1, (size_t)n, s_wr.f) : 0;
-        if (put == (size_t)n) {
-            s_wr.pos = at_off + n;
-            s_wr.seg[seg].done += n;
-            s_wr.since_map += n;
-            if (s_wr.since_map >= DL_MAP_EVERY) {
-                s_wr.since_map = 0;
-                if (fflush(s_wr.f) == 0) {
-                    fsync(fileno(s_wr.f));
-                    id_write(s_wr.part, s_wr.val, s_wr.total, s_wr.seg, s_wr.nseg,
-                             s_wr.front, s_wr.stripe);
-                    set_ready(ready_of(s_wr.seg, s_wr.nseg, s_wr.front));
-                }
-            }
-        } else {
-            s_wr.pos = -1;
+    /* u-feckless-0092: the raw writer buffers into internal DMA memory and
+     * f_write()s 64 KB at a time, seeking only between non-contiguous
+     * stripes, taking the BACKGROUND lease per flush itself -- so this no
+     * longer loops in DL_CHUNK slices, seeks by hand, or holds a lease. It
+     * also has no 2 GB limit (f_lseek is 64-bit). */
+    const int64_t t1 = esp_timer_get_time();
+    const size_t put = storage_writer_pwrite(s_wr.w, p, (size_t)len, (uint64_t)off);
+    s_wr.t_write += esp_timer_get_time() - t1;
+    if (put != (size_t)len) { s_wr.err_no = errno; s_wr.err = true; return false; }
+
+    s_wr.seg[seg].done += len;
+    s_wr.put += len;
+    s_wr.since_map += len;
+    if (s_wr.since_map >= DL_MAP_EVERY) {
+        s_wr.since_map = 0;
+        if (storage_writer_sync(s_wr.w) == ESP_OK) {    /* resume point on the card */
+            storage_io_acquire(STORAGE_IO_BACKGROUND);
+            id_write(s_wr.part, s_wr.val, s_wr.total, s_wr.seg, s_wr.nseg,
+                     s_wr.front, s_wr.stripe);
+            storage_io_release();
+            set_ready(ready_of(s_wr.seg, s_wr.nseg, s_wr.front));
         }
-        storage_io_release();
-        const int64_t t2 = esp_timer_get_time();
-        s_wr.t_lease += t1 - t0;
-        s_wr.t_write += t2 - t1;
-        if (put != (size_t)n) { s_wr.err_no = errno; s_wr.err = true; return false; }
-        ready_event(s_wr.part);                         /* u-feckless-0070 */
-        s_wr.put += n;
-        done += n;
     }
+    ready_event(s_wr.part);                             /* u-feckless-0070 */
     return true;
 }
 
@@ -868,7 +856,7 @@ static void dl_task(void *arg)
     feckless_fetch_state_t st = FECKLESS_FETCH_FAILED;
     uint8_t *buf = heap_caps_malloc((size_t)DL_NBUF * DL_CHUNK, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     esp_http_client_handle_t c = NULL;
-    FILE *f = NULL;
+    storage_writer_t *f = NULL;
     int status = 0;
     if (!buf) { set_why("out of memory"); goto out; }
 
@@ -1019,14 +1007,16 @@ static void dl_task(void *arg)
     s_ready_told = 0;                               /* u-feckless-0070: told again */
     unlock();
 
-    /* One segment appends; a map writes in place. */
-    storage_io_acquire(STORAGE_IO_BACKGROUND);
-    f = storage_io_open(part, fresh ? "wb" : nseg == 1 ? "ab" : "r+b");
+    /* One segment appends; a map writes in place. The writer takes the
+     * lease around its own f_open (u-feckless-0092); id_write is a separate
+     * .id file and takes it on its own. */
+    f = storage_writer_open(part, fresh ? "wb" : nseg == 1 ? "ab" : "r+b", STORAGE_IO_BACKGROUND);
     if (f) {
         snprintf(s_wr.val, sizeof(s_wr.val), "%s", fresh || !h.if_range[0] ? validator(&h) : h.if_range);
+        storage_io_acquire(STORAGE_IO_BACKGROUND);
         id_write(part, s_wr.val, id_total, seg, nseg, front, stripe);
+        storage_io_release();
     }
-    storage_io_release();
     if (!f) {
         ESP_LOGW(TAG, "could not open %s", part);
         set_why("could not write the card");
@@ -1059,7 +1049,7 @@ static void dl_task(void *arg)
         wr_item_t it = { buf + (size_t)i * DL_CHUNK, 0, 0, 0, 0 };
         xQueueSend(s_wr.free_, &it, 0);
     }
-    s_wr.f = f;
+    s_wr.w = f;
     s_wr.err = false;
     s_wr.err_no = 0;
     s_wr.put = 0;
@@ -1071,7 +1061,6 @@ static void dl_task(void *arg)
     s_wr.total = id_total;
     s_wr.since_map = 0;
     s_wr.part = part;
-    s_wr.pos = nseg == 1 ? from : -1;
     s_wr.front = front;
     s_wr.stripe = stripe;
     s_wr.stage = heap_caps_malloc((size_t)DL_SEGS_MAX * DL_STAGE, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
@@ -1165,8 +1154,8 @@ static void dl_task(void *arg)
         got += s_wr.front - inseg;
     }
     if (stop != STOP_CANCEL) {
+        storage_writer_sync(f);                     /* self-leases (u-feckless-0092) */
         storage_io_acquire(STORAGE_IO_BACKGROUND);
-        if (fflush(f) == 0) fsync(fileno(f));
         id_write(part, s_wr.val, s_wr.total, s_wr.seg, s_wr.nseg, s_wr.front, s_wr.stripe);
         storage_io_release();
         set_ready(ready_of(s_wr.seg, s_wr.nseg, s_wr.front));
@@ -1185,16 +1174,17 @@ static void dl_task(void *arg)
                      s_conn_new, s_conn_reuse);
     }
 closed:
-    storage_io_acquire(STORAGE_IO_BACKGROUND);
-    if (storage_io_close(f) != 0) { ok = false; set_why("could not write the card"); }
+    /* u-feckless-0092: the writer takes the lease around its own close; the
+     * VFS ops below (remove_part, rename) take it on their own. */
+    if (storage_writer_close(f) != ESP_OK) { ok = false; set_why("could not write the card"); }
     f = NULL;
     if (stop == STOP_PAUSE) {
-        storage_io_release();
         st = FECKLESS_FETCH_PAUSED;
         ESP_LOGI(TAG, "paused at %lld bytes", (long long)got);
         goto out;
     }
     if (stop == STOP_CANCEL) {
+        storage_io_acquire(STORAGE_IO_BACKGROUND);
         remove_part(part);
         storage_io_release();
         st = FECKLESS_FETCH_IDLE;
@@ -1202,7 +1192,6 @@ closed:
         event(FECKLESS_FETCH_EV_CANCELLED, url, NULL, part, path, sizeof(path), got);
         goto out;
     }
-    storage_io_release();
     if (ok && s_total > 0 && got != s_total) {
         ESP_LOGW(TAG, "ended at %lld of %lld bytes", (long long)got, (long long)s_total);
         set_why("cut short");

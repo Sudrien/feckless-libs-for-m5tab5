@@ -28,6 +28,7 @@
 #include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "storage_io.h"
+#include "storage_write.h"
 
 static pthread_mutex_t g_mu = PTHREAD_MUTEX_INITIALIZER;
 
@@ -262,6 +263,53 @@ void storage_io_release(void)
 
 FILE *storage_io_open(const char *path, const char *mode) { return fopen(path, mode); }
 int   storage_io_close(FILE *f) { return f ? fclose(f) : 0; }
+
+/* ---- the fast raw writer (u-feckless-0092), a real host file ------------ */
+struct storage_writer { FILE *f; uint64_t end; storage_io_class_t cls; };
+
+storage_writer_t *storage_writer_open(const char *path, const char *mode, storage_io_class_t cls)
+{
+    FILE *f;
+    if (!strcmp(mode, "ab")) { f = fopen(path, "r+b"); if (!f) f = fopen(path, "w+b"); }
+    else                      f = fopen(path, !strcmp(mode, "wb") ? "w+b" : "r+b");
+    if (!f) return NULL;
+    storage_writer_t *w = calloc(1, sizeof(*w));
+    if (!w) { fclose(f); return NULL; }
+    w->f = f; w->cls = cls;
+    fseek(f, 0, SEEK_END);
+    long e = ftell(f);
+    w->end = e > 0 ? (uint64_t)e : 0;
+    fseek(f, 0, SEEK_SET);
+    return w;
+}
+size_t storage_writer_pwrite(storage_writer_t *w, const void *data, size_t len, uint64_t off)
+{
+    if (!w || !w->f) return 0;
+    storage_io_acquire(w->cls);
+    size_t put = (fseek(w->f, (long)off, SEEK_SET) == 0) ? fwrite(data, 1, len, w->f) : 0;
+    storage_io_release();
+    if (off + put > w->end) w->end = off + put;
+    return put;
+}
+size_t storage_writer_write(storage_writer_t *w, const void *data, size_t len)
+{
+    return storage_writer_pwrite(w, data, len, w ? w->end : 0);
+}
+uint64_t storage_writer_tell(const storage_writer_t *w) { return w ? w->end : 0; }
+esp_err_t storage_writer_sync(storage_writer_t *w)
+{
+    if (!w || !w->f) return ESP_FAIL;
+    storage_io_acquire(w->cls); fflush(w->f); storage_io_release();
+    return ESP_OK;
+}
+esp_err_t storage_writer_close(storage_writer_t *w)
+{
+    if (!w) return ESP_OK;
+    int rc = 0;
+    if (w->f) { storage_io_acquire(w->cls); fflush(w->f); rc = fclose(w->f); storage_io_release(); }
+    free(w);
+    return rc == 0 ? ESP_OK : ESP_FAIL;
+}
 
 /* ---- the server and the client ----------------------------------------- */
 

@@ -5572,3 +5572,48 @@ run. *Not checked:* an ESP-IDF build; the erase on a board.
 
 (Also: the u-feckless-0017 note's "*Still open*" about build-time ABI-name
 checking was stale -- u-feckless-0026 closed it; the line now says so.)
+
+### u-feckless-0092 -- a fast raw-write path, and the download writer on it
+
+A standalone probe on a Tab5 settled why writes to the card crawl. An 8 MB
+write to a 256 GB A2 card:
+
+    raw f_write, PSRAM buffer          6.98 MB/s
+    raw f_write, internal DMA         14.81 MB/s
+    raw f_write, internal DMA 128 KB  14.98 MB/s
+    stdio fwrite, internal-DMA setvbuf 0.70 MB/s
+
+The card does ~15 MB/s. stdio does 0.70 -- ~20x slower -- with the *same*
+internal, DMA-capable buffer that `storage_io_open()` gives a reader.
+newlib's buffered write path on this platform does not hand large writes
+down to FatFs, so the setvbuf trick that fixes reads does nothing for write
+throughput, and the download writer's long-standing ~600 KB/s was exactly
+this 0.70. The fix is to stop going through stdio for bulk writes.
+
+- **`storage_write.{h,c}`** (feckless_storage_handler): a buffered writer
+  that calls `f_write()` directly from an internal DMA buffer, under the
+  `storage_io` lease taken per flush (as the read side takes it per chunk).
+  `storage_writer_open/write/pwrite/sync/close`; `pwrite` extends the buffer
+  for contiguous offsets and seeks only between stripes. The buffer falls
+  back a size, then to PSRAM (still ~10x stdio), rather than failing. 64 KB,
+  since 128 KB was no faster.
+
+- **`feckless_fetch`** writes through it now instead of
+  `storage_io_open()`/`fseek`/`fwrite`. The writer owns the lease for its own
+  f_open/flush/sync/close; `feckless_fetch` keeps the lease only around the
+  `.id` metadata write and the rename. The resume, stripe, and identity logic
+  is unchanged. The 2 GB `fseek` limit is gone (f_lseek is 64-bit). Every app
+  that downloads (podcasts, map tiles) gets this with no change of its own.
+
+This is only for bulk writers. Small or latency-insensitive writes
+(settings, a waypoint, a log line) stay on `fopen`, and the recorder's
+~90 KB/s FLAC trickle is already well under the stdio ceiling. Other bulk
+local writers -- media copy, tile cache, dictionary build -- can move to
+`storage_writer_*` next.
+
+*Checked:* `make -C components/feckless_network_handler/test` -- fetchtest's
+full suite (resume, stripes, cancel, pause, mid-way failure, rename) passes
+with a host `storage_writer` fake, and under ThreadSanitizer; `storage_write.c`
+syntax-checks against stubs; wifistore's 10088 checks still pass. *Not
+checked:* an ESP-IDF build; the speed on a board (the probe measured the
+primitive, not this wrapper).
