@@ -62,11 +62,14 @@ esp_err_t feckless_https_stop(httpd_handle_t handle);
  *
  * It sends a browser to a name that has to resolve, so the first
  * successful feckless_https_start() also starts an mDNS responder for it
- * ("<name>.local", and an _https._tcp service on the port). That is the
- * station interface and the IDF's predefined ones; the USB Ethernet
- * interface is not registered with it (8004), so over the cable the name
- * resolves only where the network's own DNS knows it. Call the app's
- * server start before its redirect.
+ * ("<name>.local", and an _https._tcp service on the port). The station
+ * interface and the IDF's predefined ones answer by themselves
+ * (CONFIG_MDNS_PREDEF_NETIF_STA); the USB Ethernet interfaces have their
+ * own keys and are registered as their leases arrive -- ethernet.c calls
+ * feckless_https_mdns_add_netif() on IP_EVENT_ETH_GOT_IP and
+ * feckless_https_mdns_remove_netif() when the lease is lost (8005). So
+ * over the cable the name resolves too, once a server has started. Call
+ * the app's server start before its redirect.
  */
 esp_err_t feckless_https_redirect(httpd_req_t *req);
 
@@ -87,6 +90,25 @@ bool feckless_https_fingerprint(char *out, size_t out_size);
  * exists changes nothing until NVS is erased.
  */
 void feckless_https_set_name(const char *name);
+
+/*
+ * Launcher only, not in the ABI: add or drop an interface from the mDNS
+ * responder's answers. The station and the IDF's predefined interfaces
+ * answer by themselves (CONFIG_MDNS_PREDEF_NETIF_STA); an interface with
+ * its own key -- the USB Ethernet netifs (ethernet.c) -- does not, and has
+ * to be registered. ethernet.c calls add on IP_EVENT_ETH_GOT_IP and remove
+ * on the lost lease or the adapter's removal, so the cable's address is
+ * advertised while it is up and not after it is gone (8005).
+ *
+ * Idempotent and order-free: an interface added before the responder is up
+ * (no server has started yet) is held and registered when it starts;
+ * adding one twice, or removing one never added, does nothing. esp_netif_t
+ * is opaque here, as everywhere this header is used; the type is from
+ * esp_netif.h, which the caller has.
+ */
+struct esp_netif_obj;
+void feckless_https_mdns_add_netif(struct esp_netif_obj *netif);
+void feckless_https_mdns_remove_netif(struct esp_netif_obj *netif);
 
 #ifdef __cplusplus
 }

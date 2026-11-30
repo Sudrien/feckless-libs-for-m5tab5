@@ -5658,3 +5658,48 @@ line.
 *Checked:* the message is `#ifndef` the same option the filter is `#ifdef`,
 so it prints exactly when the filter is absent. *Not checked:* an ESP-IDF
 build.
+
+### u-feckless-0095 -- mDNS answers over the USB Ethernet cable, not just Wi-Fi
+
+8005 started an mDNS responder for the certificate's `<name>.local`, but only
+the station answered: the IDF's `mdns` registers the Wi-Fi station and its
+other predefined interfaces by itself (`CONFIG_MDNS_PREDEF_NETIF_STA`), and
+the USB Ethernet netifs have their own keys (`asix`, `ecm` -- ethernet.c's
+`attach()`), not `ETH_DEF`, so the responder never answered on the cable. The
+redirect sends a browser to `<name>.local`; over the wire that name resolved
+only where the network's own DNS already knew it. 8005 named this "a patch of
+its own, not guessed at here" -- the mdns-probe (standalone, delivered) then
+confirmed on hardware that registering a cable netif with
+`mdns_register_netif()` + `mdns_netif_action(ENABLE_IP4|ANNOUNCE_IP4)` makes
+it answer: both an ASIX adapter and an RTL8152 came up, each printed
+`registered ... with mDNS`.
+
+So feckless_https keeps a small set of cable netifs (`CABLE_MAX` 4; there are
+two) and two launcher-side calls, `feckless_https_mdns_add_netif()` and
+`_remove_netif()`. ethernet.c calls add on `IP_EVENT_ETH_GOT_IP` and remove
+on `IP_EVENT_ETH_LOST_IP` -- which fires on a lost lease and on the adapter
+being pulled -- so a netif is advertised exactly while it has an address, and
+a resolver is never handed an address that has gone (the probe, which never
+unregistered, left the pulled adapter's dead IP advertised; this does not).
+Registration needs `mdns_init()` to have run, which only the first
+`feckless_https_start()` does, so a lease that arrives earlier is held
+(`reg=false`) and registered when the responder comes up; adds and removes
+are idempotent and order-free, under the identity's existing lock. An app
+that never starts a server holds the netifs and registers nothing, harmless.
+
+The header's 8004 note (the cable "is not registered") is corrected, and the
+new calls are documented there as launcher-only, not in the ABI (a boxed app
+does not touch mDNS).
+
+*Checked:* feckless_https.c recompiled at `-O2 -Wall -Wextra -Werror` against
+stub IDF headers (`mdns_unregister_netif`, `mdns_register_netif`,
+`mdns_netif_action` the signatures the mdns component has); ethernet.c's two
+new call sites type-check (`esp_netif_t *` into the header's opaque
+`struct esp_netif_obj *`); the header parses as C++; the component's host
+tests still pass (wifistore 10088, netlink 46, redirect 54, fetch). *Not
+checked:* an ESP-IDF build, or that `<name>.local` resolves over the cable
+from another machine (`avahi-resolve -n feckless-xxxxxx.local` while the
+adapter is up is the test; the log line is `mDNS now answers on ecm`). The
+responder's multicast still has to leave the cable, which on Wi-Fi it did
+("ping did work"); the cable is a plain switched path, so there is no C6
+multicast filter in the way there.

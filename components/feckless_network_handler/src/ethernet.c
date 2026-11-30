@@ -22,6 +22,7 @@
 #include "iot_eth_netif_glue.h"
 
 #include "ethernet.h"
+#include "feckless_https.h"
 #include "feckless_net.h"
 #include "netlink.h"
 #include "wifi.h"
@@ -266,6 +267,10 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
         ESP_LOGI(TAG, "%s: address " IPSTR ", gateway " IPSTR, i->name,
                  IP2STR(&e->ip_info.ip), IP2STR(&e->ip_info.gw));
         dns_save(e->esp_netif, s_dns_cable);    /* see pick_default() */
+        /* 8005: advertise this address over mDNS. The cable netif has its
+         * own key, so the responder does not answer on it by itself; held
+         * until a server has started it up. Dropped again on LOST_IP. */
+        feckless_https_mdns_add_netif(i->netif);
         /*
          * The cable's baseline, beside the station's (wifi.c) and the
          * server's (remote.c). 5146 measured the DMA-capable internal
@@ -288,6 +293,9 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
             if (e && e->esp_netif == s_if[k].netif) i = &s_if[k];
         }
         if (!i) return;
+        /* 8005: the address is gone (lease lost, or the adapter pulled) --
+         * stop advertising it, so a resolver is not handed a dead IP. */
+        feckless_https_mdns_remove_netif(i->netif);
         ev = NETLINK_EV_LOST_IP;
     } else {
         return;

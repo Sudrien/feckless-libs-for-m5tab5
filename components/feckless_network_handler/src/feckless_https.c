@@ -15,6 +15,7 @@
 #include "esp_https_server.h"
 #include "esp_log.h"
 #include "esp_mac.h"
+#include "esp_netif.h"
 #include "esp_random.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
@@ -168,6 +169,79 @@ static esp_err_t identity(const char **crt, size_t *crt_len, const char **key, s
     return err;
 }
 
+/*
+ * 8005: the interfaces to advertise besides the station. The station and
+ * the IDF's predefined interfaces answer by themselves
+ * (CONFIG_MDNS_PREDEF_NETIF_STA); the USB Ethernet netifs have their own
+ * keys and must be registered. ethernet.c adds one when its lease arrives
+ * and removes it when the lease is lost, from the IP event task; the lock
+ * is the one the identity uses, held only for these list edits and the
+ * mDNS calls, never across a certificate.
+ *
+ * A netif can be added before any server has started, i.e. before mDNS is
+ * up: it is held with reg=false and registered when mdns_up() first runs.
+ * CABLE_MAX is two (asix, ecm) with headroom.
+ */
+#define CABLE_MAX 4
+static struct { esp_netif_t *nif; bool reg; } s_cable[CABLE_MAX];
+static bool s_mdns_up;
+
+/* Under the lock. mDNS's own calls are thread-safe and do not call back. */
+static void cable_register(esp_netif_t *nif)
+{
+    if (mdns_register_netif(nif) == ESP_OK &&
+        mdns_netif_action(nif, MDNS_EVENT_ENABLE_IP4 | MDNS_EVENT_ANNOUNCE_IP4) == ESP_OK) {
+        ESP_LOGI(TAG, "mDNS now answers on %s", esp_netif_get_ifkey(nif));
+    } else {
+        ESP_LOGW(TAG, "could not register %s with mDNS", esp_netif_get_ifkey(nif));
+    }
+}
+
+void feckless_https_mdns_add_netif(struct esp_netif_obj *netif)
+{
+    esp_netif_t *nif = (esp_netif_t *)netif;
+    if (!nif) return;
+    SemaphoreHandle_t l = lock();
+    xSemaphoreTake(l, portMAX_DELAY);
+    int slot = -1;
+    for (int i = 0; i < CABLE_MAX; i++) {
+        if (s_cable[i].nif == nif) { slot = i; break; }
+        if (slot < 0 && !s_cable[i].nif) slot = i;
+    }
+    if (slot >= 0 && s_cable[slot].nif != nif) { s_cable[slot].nif = nif; s_cable[slot].reg = false; }
+    if (slot >= 0 && s_mdns_up && !s_cable[slot].reg) { cable_register(nif); s_cable[slot].reg = true; }
+    xSemaphoreGive(l);
+}
+
+void feckless_https_mdns_remove_netif(struct esp_netif_obj *netif)
+{
+    esp_netif_t *nif = (esp_netif_t *)netif;
+    if (!nif) return;
+    SemaphoreHandle_t l = lock();
+    xSemaphoreTake(l, portMAX_DELAY);
+    for (int i = 0; i < CABLE_MAX; i++) {
+        if (s_cable[i].nif != nif) continue;
+        if (s_mdns_up && s_cable[i].reg) {
+            (void)mdns_unregister_netif(nif);
+            ESP_LOGI(TAG, "mDNS stops answering on %s", esp_netif_get_ifkey(nif));
+        }
+        s_cable[i].nif = NULL;
+        s_cable[i].reg = false;
+        break;
+    }
+    xSemaphoreGive(l);
+}
+
+/* The responder is up: register everything held and not yet registered.
+ * Under the lock. */
+static void cable_flush(void)
+{
+    s_mdns_up = true;
+    for (int i = 0; i < CABLE_MAX; i++) {
+        if (s_cable[i].nif && !s_cable[i].reg) { cable_register(s_cable[i].nif); s_cable[i].reg = true; }
+    }
+}
+
 /* 8004: the name the certificate carries and the redirect sends a browser
  * to has to be answered by something. mDNS, on the station interface the
  * IDF predefines (CONFIG_MDNS_PREDEF_NETIF_STA); mdns_init() may be
@@ -190,6 +264,13 @@ static void mdns_up(const char *name, uint16_t port)
     if (mdns_service_exists("_https", "_tcp", NULL)) (void)mdns_service_port_set("_https", "_tcp", port);
     else (void)mdns_service_add(NULL, "_https", "_tcp", port, NULL, 0);
     ESP_LOGI(TAG, "answering mDNS as %s.local", name);
+
+    /* Any cable netif whose lease arrived before this first start is held
+     * and registered now; later ones register as they arrive (8005). */
+    SemaphoreHandle_t l = lock();
+    xSemaphoreTake(l, portMAX_DELAY);
+    cable_flush();
+    xSemaphoreGive(l);
 }
 
 esp_err_t feckless_https_start(httpd_handle_t *out, const httpd_config_t *cfg, uint16_t port)
