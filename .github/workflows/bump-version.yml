@@ -18,8 +18,24 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.repository.default_branch }}
           fetch-depth: 0
+
+      # A tag vX.Y.Z goes to the release branch vX.Y.x when there is one,
+      # and to the default branch otherwise.
+      - name: Pick the branch
+        env:
+          TAG: ${{ github.ref_name }}
+          DEFAULT: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          series="$(echo "$TAG" | sed -E 's/^(v[0-9]+\.[0-9]+)\.[0-9]+$/\1.x/')"
+          if git ls-remote --exit-code --heads origin "$series" >/dev/null; then
+            branch="$series"
+          else
+            branch="$DEFAULT"
+          fi
+          echo "Tag $TAG -> branch $branch"
+          git checkout -B "$branch" "origin/$branch"
 
       - name: Update idf_component.yml version
         env:
@@ -45,6 +61,6 @@ jobs:
             exit 0
           fi
           git commit -m "Bump version to ${GITHUB_REF_NAME#v}"
-          git push origin HEAD
+          git push origin "HEAD:refs/heads/$(git rev-parse --abbrev-ref HEAD)"
           git tag -f "$GITHUB_REF_NAME"
           git push -f origin "refs/tags/$GITHUB_REF_NAME"
