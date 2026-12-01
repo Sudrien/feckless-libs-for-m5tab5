@@ -12,7 +12,7 @@
 
 idf_component_register(
     SRCS "src/tab5io.c"
-         "src/usbhost.c" "src/uac.c" "src/hid.c" "src/battery.c"
+         "src/usbhost.c" "src/uac.c" "src/hid.c" "src/kbd.c" "src/hidrpt.c" "src/battery.c"
          "src/rtc8130.c" "src/touch.c"
          "src/audio_out.c" "src/polyrsp.c"
     INCLUDE_DIRS "include"

@@ -1542,6 +1542,32 @@ Comments only; no behaviour changes. The `stdio would use ... (st_blksize)`
 log line is as it was: under picolibc the figure is the VFS's, not what
 stdio would have chosen.
 
+### 9019 -- a USB keyboard, as key events (`kbd.h`), from Jinxed Writer
+
+Jinxed Writer's keyboard driver -- `kbd.c`, `hidrpt.c` and `kbdq.h`, with
+their two host tests -- moves into `feckless_drivers` unchanged, so that a
+launcher has it to answer a boxed app's keyboard (the next patch) and an
+app that is not boxed can use it as Jinxed did. It is its own USB host
+client: every boot keyboard (class HID, subclass boot, protocol keyboard)
+is claimed and put into boot protocol, its reports diffed into press and
+release events on a queue, a release always room for (Jinxed's
+u-jinxed-0020), an Apple keyboard told by its report descriptors (0025),
+Command or Ctrl the shortcut key by which (0027, 0028). `kbd_init()`
+registers it with `usbhost.c`, before or after the port is up.
+
+`hid.c` claimed boot keyboards too, for three media keys, and the first
+of the two clients to claim an interface would have had it. Now `hid.c`
+leaves a boot keyboard alone once `kbd_init()` has registered
+(`kbd_claims_boot()`), and keeps the rest: a headset's remote, a
+keyboard's consumer-control interface. A launcher that never calls
+`kbd_init()` is as before.
+
+*Checked:* `test/`'s hidrpttest and kbdqtest pass, kbdqtest's old policy
+still failing as it did on a board; kbd.c, hidrpt.c and hid.c compiled to
+objects with ESP-IDF 6.1.1's compiler and IDF's component flags. *Not
+checked:* `idf.py build` (the component registry is not reachable from
+the session); a board.
+
 ## The `umode` branch
 
 Work toward running an app's ELF in RISC-V user mode, so that what the

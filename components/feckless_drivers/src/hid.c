@@ -25,6 +25,7 @@
 #include "usb/usb_host.h"
 
 #include "hid.h"
+#include "kbd.h"                    /* 9019: kbd_claims_boot() */
 #include "usbhost.h"
 
 static const char *TAG = "tab5_hid";
@@ -1030,6 +1031,9 @@ static void inspect(usb_device_handle_t dev)
     for (int i = 0; i < cfg->bNumInterfaces; i++) {
         const usb_intf_desc_t *intf = usb_parse_interface_descriptor(cfg, i, 0, &offset);
         if (!intf || intf->bInterfaceClass != USB_CLASS_HID) continue;
+        /* 9019: a boot keyboard is kbd.c's when it has registered: both
+         * claiming it, the first wins and the other logs a refusal. */
+        if (intf->bInterfaceSubClass == 1 && intf->bInterfaceProtocol == 1 && kbd_claims_boot()) continue;
 
         const esp_err_t ret = hid_claim(dev, intf, cfg);
         if (ret != ESP_OK) {
