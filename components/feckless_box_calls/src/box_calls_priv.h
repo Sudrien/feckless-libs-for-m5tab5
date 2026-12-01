@@ -157,6 +157,11 @@ extern const feckless_umode_call_t box_kbd_calls[];
 extern const uint32_t box_kbd_calls_n;
 void box_kbd_end(void);
 
+/* 9021: mailsend(), feckless_mail's, for feckless_box_mailsend (box_mail.c);
+ * an empty table where the launcher does not link feckless_mail. */
+extern const feckless_umode_call_t box_mail_calls[];
+extern const uint32_t box_mail_calls_n;
+
 /* u-feckless-0083: the radio's control and the app's network hooks (box_wifi.c). */
 extern const feckless_umode_call_t box_wifi_calls[];
 extern const uint32_t box_wifi_calls_n;

@@ -14,6 +14,7 @@ static inline void *heap_caps_aligned_alloc(size_t align, size_t n, unsigned cap
 extern unsigned fake_caps_last;
 static inline void *heap_caps_malloc(size_t n, unsigned caps) { fake_caps_last = caps; return malloc(n); }
 static inline void heap_caps_free(void *p) { free(p); }
+static inline void *heap_caps_calloc(size_t n, size_t sz, unsigned caps) { fake_caps_last = caps; return calloc(n, sz); }
 /* u-feckless-0082: the launcher's heap by capability, as the test sets it */
 #include <stddef.h>
 #include <stdint.h>

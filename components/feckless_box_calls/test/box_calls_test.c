@@ -15,6 +15,7 @@
 #include <sys/time.h>
 
 #include "kbd.h"
+#include "mailsend_box.h"
 #include "feckless_box_calls.h"
 #include "audio_out.h"   /* u-feckless-0021: ESP_OK, the capture sources */
 #include "feckless_umode.h"   /* u-feckless-0022: FECKLESS_UMODE_R, _W */
@@ -2079,6 +2080,45 @@ static void test_wifi(void)
     CHECK(C1("kbd_present", 0) == 1);
     CHECK(call("kbd_ascii", 0x04, 0, 0, 0, 0, 0, 0, 0) == 'a');
     fake_kbd_n = 2;
+
+    /* 9021: mailsend through the box -- the account, the text and an
+     * attachment copied into the launcher and sent; the result back; a
+     * request that runs out of the box, or names too many attachments,
+     * refused without a send */
+    {
+        extern int fake_mail_sends;
+        extern char fake_mail_host[64], fake_mail_subject[64], fake_mail_body[64], fake_mail_att[64];
+        extern size_t fake_mail_n_att;
+        extern int64_t fake_mail_date;
+        mailcfg_t *mc = bx(sizeof *mc);
+        memset(mc, 0, sizeof *mc);
+        strcpy(mc->host, "smtp.example.com");
+        char *subj = bx(16), *body = bx(16), *an = bx(16), *ad = bx(8);
+        strcpy(subj, "Notes"); strcpy(body, "hello"); strcpy(an, "a.md"); memcpy(ad, "abc", 3);
+        mailsend_attach_t *at = bx(sizeof *at);
+        *at = (mailsend_attach_t){ .name = (const char *)(uintptr_t)P(an), .type = NULL,
+                                   .data = (const void *)(uintptr_t)P(ad), .len = 3 };
+        mailsend_result_t *mr = bx(sizeof *mr);
+        mailsend_box_req_t *rq = bx(sizeof *rq);
+        *rq = (mailsend_box_req_t){ .cfg = (const mailcfg_t *)(uintptr_t)P(mc),
+                                    .subject = (const char *)(uintptr_t)P(subj),
+                                    .body = (const char *)(uintptr_t)P(body),
+                                    .att = (const mailsend_attach_t *)(uintptr_t)P(at), .n_att = 1,
+                                    .timeout_ms = 1000, .date = 1767225600LL,
+                                    .res = (mailsend_result_t *)(uintptr_t)P(mr) };
+        CHECK(C1("feckless_box_mailsend", P(rq)) == MAILSEND_ERR_AUTH && fake_mail_sends == 1);
+        CHECK(!strcmp(fake_mail_host, "smtp.example.com") && !strcmp(fake_mail_subject, "Notes") &&
+              !strcmp(fake_mail_body, "hello") && fake_mail_n_att == 1 && !strcmp(fake_mail_att, "a.md:abc") &&
+              fake_mail_date == 1767225600LL);
+        CHECK(mr->err == MAILSEND_ERR_AUTH && mr->smtp_code == 535 && !strcmp(mr->why, "The login was refused"));
+        rq->n_att = 9;
+        CHECK(C1("feckless_box_mailsend", P(rq)) == MAILSEND_ERR_CONFIG && fake_mail_sends == 1 &&
+              mr->err == MAILSEND_ERR_CONFIG);
+        rq->n_att = 1;
+        at->len = MEM;                                              /* past the box */
+        CHECK(C1("feckless_box_mailsend", P(rq)) == MAILSEND_ERR_CONFIG && fake_mail_sends == 1);
+        CHECK(C1("feckless_box_mailsend", P(mem) + MEM - 8) == MAILSEND_ERR_CONFIG && fake_mail_sends == 1);
+    }
 
     /* u-feckless-0087: the end wish, taken once; out of range ignored */
     CHECK(feckless_box_calls_wish() == FECKLESS_BOX_WISH_NONE);

@@ -450,3 +450,4 @@ kbd_get
 kbd_present
 kbd_apple
 kbd_ascii
+feckless_box_mailsend

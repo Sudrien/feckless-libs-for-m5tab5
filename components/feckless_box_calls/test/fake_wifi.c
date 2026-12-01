@@ -151,6 +151,31 @@ bool kbd_present(void) { return fake_kbd_n >= 0; }
 bool kbd_apple(void) { return false; }
 char kbd_ascii(uint8_t usage, uint8_t mods, bool caps) { (void)mods; (void)caps; return usage == 0x04 ? 'a' : 0; }
 
+/* 9021: feckless_mail's mailsend_with(): what it was handed, kept */
+#include "mailsend.h"
+int fake_mail_sends;
+char fake_mail_host[64], fake_mail_subject[64], fake_mail_body[64], fake_mail_att[64];
+size_t fake_mail_att_len, fake_mail_n_att;
+int64_t fake_mail_date;
+mailsend_err_t mailsend_with(const mailcfg_t *c, const char *subject, const char *body,
+                             const mailsend_attach_t *att, size_t n_att,
+                             int64_t date, uint32_t timeout_ms, mailsend_result_t *res)
+{
+    (void)timeout_ms;
+    fake_mail_sends++;
+    snprintf(fake_mail_host, sizeof fake_mail_host, "%s", c->host);
+    snprintf(fake_mail_subject, sizeof fake_mail_subject, "%s", subject);
+    snprintf(fake_mail_body, sizeof fake_mail_body, "%s", body);
+    fake_mail_n_att = n_att;
+    fake_mail_att_len = n_att ? att[0].len : 0;
+    if (n_att) snprintf(fake_mail_att, sizeof fake_mail_att, "%s:%.*s", att[0].name, (int)att[0].len, (const char *)att[0].data);
+    fake_mail_date = date;
+    res->err = MAILSEND_ERR_AUTH;
+    res->smtp_code = 535;
+    snprintf(res->why, sizeof res->why, "The login was refused");
+    return MAILSEND_ERR_AUTH;
+}
+
 /* u-feckless-0088 */
 int wifi_ap_leases(uint8_t (*macs)[6], uint32_t *ips, int max)
 {

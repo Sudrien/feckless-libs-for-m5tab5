@@ -1592,6 +1592,46 @@ box's edge, the queue empty after the end); box_kbd.c and box_calls.c
 compiled with ESP-IDF 6.1.1's compiler and IDF's component flags. *Not
 checked:* `idf.py build`; a board.
 
+### 9021 -- mailsend() in a box
+
+`mailsend()` speaks SMTP over lwIP's sockets and Mbed TLS, neither of which
+a box hands an app, so a boxed app could keep an account (`mailcfg`, its
+NVS) and draw its form (`mailform`) but not send. Now, in an ELF built
+for a box, `feckless_mail` compiles `src/mailsend_box.c` in place of
+`mailsend.c` and `mailsmtp.c`: `mailsend()` and `mailsend_with()` put their
+arguments in one request (`mailsend_box.h`; eight arguments with a 64-bit
+date would not fit a call's seven registers) and import
+`feckless_box_mailsend`, a new name in the box section. The swap is made
+at the end of the top-level CMakeLists.txt, as `feckless_box_libc`'s is,
+since `feckless_abi_box_elf()` marks the build after the components have
+run. A firmware, or an ELF not built for a box, compiles what it did.
+
+`feckless_box_calls` answers it (`src/box_mail.c`) with the launcher's
+own `mailsend_with()`, where the launcher links `feckless_mail`
+(`idf_component_optional_requires`; an empty table otherwise, and an app
+that imports the name is refused by it). Every pointer in the request is
+checked against the box and everything it names copied into one block of
+the launcher's heap before the send starts -- the account, subject, body,
+and up to eight attachments' names, types and bytes -- so nothing of the
+app's is read once it has started; the block is wiped after (the
+password). The send runs on a task of its own with an internal stack of
+`MAILSEND_MIN_STACK` + 4 KB, since a host task's 8 KB stack can be PSRAM;
+the app's thread waits for it in 100 ms slices, and an app being stopped
+stops waiting while the send runs to its end and frees itself. Unlocked:
+a send takes seconds.
+
+The account now passes through the app's memory, which the old Jinxed
+split kept out of its box. A launcher-run app has to hold its own
+account, as Defeatist already holds its Wi-Fi passwords.
+
+*Checked:* feckless_box_calls' host tests, with a new case (the copies
+handed to `mailsend_with()`, the result copied back, too many attachments
+and an attachment past the box refused without a send);
+`boxcalls_names.txt` regenerated (one more); box_mail.c and
+mailsend_box.c compiled with ESP-IDF 6.1.1's compiler and IDF's component
+flags. *Not checked:* `idf.py build` (so neither the swap in a real box
+ELF's configure nor its two checks); a board.
+
 ## The `umode` branch
 
 Work toward running an app's ELF in RISC-V user mode, so that what the
