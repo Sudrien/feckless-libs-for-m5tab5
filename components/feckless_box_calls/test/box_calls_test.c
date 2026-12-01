@@ -14,6 +14,7 @@
 #include <sys/mman.h>
 #include <sys/time.h>
 
+#include "kbd.h"
 #include "feckless_box_calls.h"
 #include "audio_out.h"   /* u-feckless-0021: ESP_OK, the capture sources */
 #include "feckless_umode.h"   /* u-feckless-0022: FECKLESS_UMODE_R, _W */
@@ -2061,6 +2062,24 @@ static void test_wifi(void)
     CHECK(C1("hid_present", 0) == 1);
     fake_hid_on = false;
 
+    /* 9020: the keyboard. Nothing before kbd_init; then registered once,
+     * an event written to the app's kbd_event_t, a pointer that runs out
+     * of the box refused, and the queue emptied at the app's end. */
+    extern int fake_kbd_inits, fake_kbd_n;
+    extern kbd_event_t fake_kbd_q[8];
+    kbd_event_t *ke = bx(sizeof *ke);
+    fake_kbd_q[0] = (kbd_event_t){ .usage = 0x04, .mods = 0x02, .down = true };
+    fake_kbd_n = 1;
+    CHECK(C2("kbd_get", P(ke), 0) == 0 && fake_kbd_n == 1);
+    CHECK(C1("kbd_present", 0) == 0);
+    CHECK(C1("kbd_init", 0) == ESP_OK && C1("kbd_init", 0) == ESP_OK && fake_kbd_inits == 1);
+    CHECK(C2("kbd_get", P(mem) + MEM - 2, 0) == 0 && fake_kbd_n == 1);
+    CHECK(C2("kbd_get", P(ke), 0) == 1 && ke->usage == 0x04 && ke->mods == 0x02 && ke->down);
+    CHECK(C2("kbd_get", P(ke), 0) == 0);
+    CHECK(C1("kbd_present", 0) == 1);
+    CHECK(call("kbd_ascii", 0x04, 0, 0, 0, 0, 0, 0, 0) == 'a');
+    fake_kbd_n = 2;
+
     /* u-feckless-0087: the end wish, taken once; out of range ignored */
     CHECK(feckless_box_calls_wish() == FECKLESS_BOX_WISH_NONE);
     CHECK(C1("feckless_box_end_wish", FECKLESS_BOX_WISH_POWER_OFF) == 0);
@@ -2074,6 +2093,7 @@ static void test_wifi(void)
     feckless_box_calls_end();
     h = feckless_net_hooks();
     CHECK(!h->wifi_enabled && !h->ntp_enabled && !h->portal_running && h->usb_register_class == launcher_usb);
+    CHECK(fake_kbd_n == 0);                                       /* 9020: nothing left for the next */
 }
 
 int main(int argc, char **argv)

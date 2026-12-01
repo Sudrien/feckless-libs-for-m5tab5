@@ -152,6 +152,11 @@ extern const feckless_umode_call_t box_hid_calls[];
 extern const uint32_t box_hid_calls_n;
 void box_hid_end(void);
 
+/* 9020: a USB keyboard, feckless_drivers' kbd.h (box_kbd.c). */
+extern const feckless_umode_call_t box_kbd_calls[];
+extern const uint32_t box_kbd_calls_n;
+void box_kbd_end(void);
+
 /* u-feckless-0083: the radio's control and the app's network hooks (box_wifi.c). */
 extern const feckless_umode_call_t box_wifi_calls[];
 extern const uint32_t box_wifi_calls_n;

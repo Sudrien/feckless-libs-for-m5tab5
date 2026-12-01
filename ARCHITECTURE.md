@@ -1568,6 +1568,30 @@ objects with ESP-IDF 6.1.1's compiler and IDF's component flags. *Not
 checked:* `idf.py build` (the component registry is not reachable from
 the session); a board.
 
+### 9020 -- the keyboard in a box
+
+A boxed app gets the keyboard 9019 put in `feckless_drivers`:
+`feckless_box_calls` answers `kbd_init`, `kbd_get`, `kbd_present`,
+`kbd_apple` and `kbd_ascii` (`src/box_kbd.c`). `kbd_init` registers kbd.c
+once and for good; `usbhost.c` takes a class before or after the port is
+up (cycling VBUS for a late one), so it does not matter who started the
+port. `kbd_get` waits on kbd.c's queue in 100 ms slices, as box_rtos.c's
+queue waits do, so an app being stopped is not held in a host call, and
+writes the event into the app's `kbd_event_t` (one layout on both
+sides; a pointer that runs out of the box gets nothing). At the app's end
+the queue is emptied, so the next app is not handed keys typed for this
+one.
+
+`exports.txt` gains kbd.h's six names, as `feckless_drivers`' whole public
+API is listed there (`tools/feckless_exports.py`): adding names, so v1
+still. `boxcalls_names.txt` is regenerated from the table (five more).
+
+*Checked:* feckless_box_calls' host tests, with a new case for the five
+calls (before and after `kbd_init`, the event's fields, a pointer at the
+box's edge, the queue empty after the end); box_kbd.c and box_calls.c
+compiled with ESP-IDF 6.1.1's compiler and IDF's component flags. *Not
+checked:* `idf.py build`; a board.
+
 ## The `umode` branch
 
 Work toward running an app's ELF in RISC-V user mode, so that what the

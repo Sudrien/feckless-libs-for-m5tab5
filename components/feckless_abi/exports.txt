@@ -86,6 +86,12 @@ gfx_w
 gfx_wrap_line
 hid_init
 hid_present
+kbd_apple
+kbd_ascii
+kbd_claims_boot
+kbd_get
+kbd_init
+kbd_present
 lcd_backlight_set
 lcd_backlight_set_counts
 lcd_init

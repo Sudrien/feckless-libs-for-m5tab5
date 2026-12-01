@@ -134,6 +134,23 @@ bool fake_hid_on;
 esp_err_t hid_init(hid_button_cb_t cb) { fake_hid_cb = cb; fake_hid_inits++; return ESP_OK; }
 bool hid_present(void) { return fake_hid_on; }
 
+/* 9020: feckless_drivers' kbd.c */
+#include "kbd.h"
+int fake_kbd_inits, fake_kbd_n;
+kbd_event_t fake_kbd_q[8];
+esp_err_t kbd_init(void) { fake_kbd_inits++; return ESP_OK; }
+bool kbd_get(kbd_event_t *ev, uint32_t ticks)
+{
+    (void)ticks;
+    if (!fake_kbd_n) return false;
+    *ev = fake_kbd_q[0];
+    memmove(fake_kbd_q, fake_kbd_q + 1, sizeof fake_kbd_q[0] * (size_t)--fake_kbd_n);
+    return true;
+}
+bool kbd_present(void) { return fake_kbd_n >= 0; }
+bool kbd_apple(void) { return false; }
+char kbd_ascii(uint8_t usage, uint8_t mods, bool caps) { (void)mods; (void)caps; return usage == 0x04 ? 'a' : 0; }
+
 /* u-feckless-0088 */
 int wifi_ap_leases(uint8_t (*macs)[6], uint32_t *ips, int max)
 {

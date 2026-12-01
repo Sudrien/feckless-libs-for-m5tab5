@@ -445,3 +445,8 @@ wifi_ap_kick
 wifi_ap_leases
 hid_init
 hid_present
+kbd_init
+kbd_get
+kbd_present
+kbd_apple
+kbd_ascii

@@ -19,6 +19,7 @@ idf_component_register(
          "src/box_flash.c"   # u-feckless-0082
          "src/box_wifi.c"    # u-feckless-0083
          "src/box_hid.c"     # u-feckless-0086
+         "src/box_kbd.c"     # 9020
     INCLUDE_DIRS "include"
     REQUIRES feckless_umode
     PRIV_REQUIRES feckless_abi feckless_drivers feckless_graphics_handler
