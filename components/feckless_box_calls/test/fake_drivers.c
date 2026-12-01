@@ -47,6 +47,10 @@ bool rtc8130_init(i2c_master_bus_handle_t bus) { return bus == host_bus; }
 bool rtc8130_read(int64_t *e) { *e = 0x123456789LL; return true; }
 bool rtc8130_write(int64_t e) { d_epoch = e; return true; }
 bool rtc8130_write_forward(int64_t e) { d_epoch = -e; return true; }
+uint32_t fake_alarm_secs;                   /* 9022 */
+bool rtc8130_alarm_take(void) { return fake_alarm_secs == 1; }
+bool rtc8130_alarm_arm(uint32_t secs) { fake_alarm_secs = secs; return true; }
+bool rtc8130_alarm_off(void) { fake_alarm_secs = 0; return true; }
 
 struct polyrsp { uint32_t in, out, max; };
 polyrsp_t *polyrsp_open(uint32_t in, uint32_t out, uint32_t max)

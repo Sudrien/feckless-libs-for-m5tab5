@@ -18,6 +18,7 @@ strchr
 strcmp
 strcpy
 strcspn
+strlcat
 strlcpy
 strlen
 strncasecmp

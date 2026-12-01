@@ -182,6 +182,13 @@ H(c_rtc8130_read)
     return true;
 }
 /* (int64_t epoch): two registers, low word first */
+/* 9022: the wake alarm (9014), for an app that schedules its own wake --
+ * Jinxed Writer's dark send. Which firmware the alarm wakes into is the
+ * board's boot order, not the box's. */
+H(c_rtc8130_alarm_take) { (void)w; (void)a; *ret = rtc8130_alarm_take(); return true; }
+H(c_rtc8130_alarm_arm)  { (void)w; *ret = rtc8130_alarm_arm(a[0]); return true; }
+H(c_rtc8130_alarm_off)  { (void)w; (void)a; *ret = rtc8130_alarm_off(); return true; }
+
 H(c_rtc8130_write) { (void)w; *ret = rtc8130_write((int64_t)((uint64_t)a[1] << 32 | a[0])); return true; }
 H(c_rtc8130_write_forward)
 {
@@ -372,6 +379,7 @@ const feckless_umode_call_t box_audio_calls[] = {
     FN(battery_init), FN(battery_start), FNU(battery_pct), FNU(battery_mv),
     FNU(battery_charging), FNU(battery_external), FN(battery_trace_arm),
     FN(rtc8130_init), FN(rtc8130_read), FN(rtc8130_write), FN(rtc8130_write_forward),
+    FN(rtc8130_alarm_take), FN(rtc8130_alarm_arm), FN(rtc8130_alarm_off),   /* 9022 */
     FN(polyrsp_open), FN(polyrsp_close), FN(polyrsp_reset), FN(polyrsp_max_out),
     FN(polyrsp_process),
     FNU(usbhost_running), FNU(usbhost_vbus_on),

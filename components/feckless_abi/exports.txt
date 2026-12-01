@@ -101,6 +101,9 @@ polyrsp_max_out
 polyrsp_open
 polyrsp_process
 polyrsp_reset
+rtc8130_alarm_arm
+rtc8130_alarm_off
+rtc8130_alarm_take
 rtc8130_init
 rtc8130_read
 rtc8130_write

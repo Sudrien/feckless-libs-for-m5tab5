@@ -1632,6 +1632,21 @@ mailsend_box.c compiled with ESP-IDF 6.1.1's compiler and IDF's component
 flags. *Not checked:* `idf.py build` (so neither the swap in a real box
 ELF's configure nor its two checks); a board.
 
+### 9022 -- the wake alarm in a box; strlcat in an app
+
+Two gaps a whole boxed Jinxed Writer runs into. `rtc8130_alarm_take`,
+`_arm` and `_off` (9014: the RX8130's alarm, which powers the Tab5 back
+on) are answered beside the RTC's other four in `box_audio.c`, and
+`exports.txt` gains them -- they were missing from its feckless_drivers
+list since 9014. Which firmware an alarm wakes into is the board's boot
+order, not the box's: under a launcher it is the launcher. And `strlcat`
+joins `strlcpy` in what `feckless_box_libc` copies out of picolibc's
+`libc.a` into an app (`picolibc_names.txt`, `inapp.txt`); picolibc has it.
+
+*Checked:* feckless_box_calls' host tests with the three calls;
+`boxcalls_names.txt` regenerated (three more); `strlcat` defined in IDF
+6.1.1's picolibc `libc.a`. *Not checked:* `idf.py build`; a board.
+
 ## The `umode` branch
 
 Work toward running an app's ELF in RISC-V user mode, so that what the

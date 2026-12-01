@@ -708,6 +708,12 @@ static void test_drivers(void)
     CHECK(C1("rtc8130_read", 0x1000) == 0);
     CHECK(C2("rtc8130_write", 0x9abcdef0u, 0x12) == 1 && d_epoch == 0x129abcdef0LL);
     CHECK(C2("rtc8130_write_forward", 5, 0) == 1 && d_epoch == -5);
+    {                                                               /* 9022: the wake alarm */
+        extern uint32_t fake_alarm_secs;
+        CHECK(C1("rtc8130_alarm_arm", 3600) == 1 && fake_alarm_secs == 3600);
+        CHECK(C1("rtc8130_alarm_take", 0) == 0);
+        CHECK(C1("rtc8130_alarm_off", 0) == 1 && fake_alarm_secs == 0);
+    }
 
     /* polyrsp: a number, and an output checked against what the input can make */
     const uint32_t r = C4("polyrsp_open", 44100, 48000, 256, 0);

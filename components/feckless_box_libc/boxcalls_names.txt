@@ -222,6 +222,9 @@ rtc8130_init
 rtc8130_read
 rtc8130_write
 rtc8130_write_forward
+rtc8130_alarm_take
+rtc8130_alarm_arm
+rtc8130_alarm_off
 polyrsp_open
 polyrsp_close
 polyrsp_reset
