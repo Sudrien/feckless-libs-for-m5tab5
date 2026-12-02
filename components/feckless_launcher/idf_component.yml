@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-version: "0.11.0"
+version: "0.12.0"
 description: >-
   Is a launcher above this firmware, and the way back to it: the decision
   from three facts about the partition table (installed in a launcher's
