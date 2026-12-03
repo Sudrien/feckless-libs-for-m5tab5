@@ -741,10 +741,11 @@ static const feckless_umode_call_t s_own[] = {
 #define HID_MAX 2                           /* u-feckless-0086 */
 #define KBD_MAX 5                           /* 9020 */
 #define MAIL_MAX 1                          /* 9021 */
+#define LAUNCHER_MAX 2                      /* 9023 */
 
 const feckless_umode_call_t *feckless_box_calls_v1(uint32_t *n)
 {
-    static feckless_umode_call_t table[HEAP_MAX + OWN_N + STORAGE_MAX + AUDIO_MAX + RTOS_MAX + CODEC_MAX + IMAGE_MAX + NVS_MAX + CAMERA_MAX + DRIVERS_MAX + NET_MAX + HTTP_MAX + UPCALL_MAX + NETIF_MAX + HTTPD_MAX + CRYPTO_MAX + FETCH_MAX + WIFI_MAX + HID_MAX + KBD_MAX + MAIL_MAX];
+    static feckless_umode_call_t table[HEAP_MAX + OWN_N + STORAGE_MAX + AUDIO_MAX + RTOS_MAX + CODEC_MAX + IMAGE_MAX + NVS_MAX + CAMERA_MAX + DRIVERS_MAX + NET_MAX + HTTP_MAX + UPCALL_MAX + NETIF_MAX + HTTPD_MAX + CRYPTO_MAX + FETCH_MAX + WIFI_MAX + HID_MAX + KBD_MAX + MAIL_MAX + LAUNCHER_MAX];
     static uint32_t count;
     if (!count) {
         uint32_t k = 0;
@@ -810,6 +811,9 @@ const feckless_umode_call_t *feckless_box_calls_v1(uint32_t *n)
         }
         for (uint32_t i = 0; i < box_mail_calls_n && i < MAIL_MAX; i++) {
             table[k++] = box_mail_calls[i];
+        }
+        for (uint32_t i = 0; i < box_launcher_calls_n && i < LAUNCHER_MAX; i++) {
+            table[k++] = box_launcher_calls[i];
         }
         count = k;
         box_flash_init();                   /* u-feckless-0082: before any host call can want it */

@@ -21,6 +21,7 @@ idf_component_register(
          "src/box_hid.c"     # u-feckless-0086
          "src/box_kbd.c"     # 9020
          "src/box_mail.c"    # 9021
+         "src/box_launcher.c"  # 9023
     INCLUDE_DIRS "include"
     REQUIRES feckless_umode
     PRIV_REQUIRES feckless_abi feckless_drivers feckless_graphics_handler
@@ -59,3 +60,7 @@ idf_component_optional_requires(PRIVATE esp_netif esp_http_server)
 # 9021: mailsend(), answered where the launcher links feckless_mail
 # (box_mail.c builds an empty table without it).
 idf_component_optional_requires(PRIVATE feckless_mail)
+
+# 9023: the launcher's own answer to "is there a launcher above", where it
+# links feckless_launcher (box_launcher.c says HOSTED without it).
+idf_component_optional_requires(PRIVATE feckless_launcher)

@@ -162,6 +162,10 @@ void box_kbd_end(void);
 extern const feckless_umode_call_t box_mail_calls[];
 extern const uint32_t box_mail_calls_n;
 
+/* 9023: is there a launcher above, from the launcher's table (box_launcher.c). */
+extern const feckless_umode_call_t box_launcher_calls[];
+extern const uint32_t box_launcher_calls_n;
+
 /* u-feckless-0083: the radio's control and the app's network hooks (box_wifi.c). */
 extern const feckless_umode_call_t box_wifi_calls[];
 extern const uint32_t box_wifi_calls_n;

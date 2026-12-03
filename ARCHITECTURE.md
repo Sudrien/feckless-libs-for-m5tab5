@@ -1647,6 +1647,38 @@ joins `strlcpy` in what `feckless_box_libc` copies out of picolibc's
 `boxcalls_names.txt` regenerated (three more); `strlcat` defined in IDF
 6.1.1's picolibc `libc.a`. *Not checked:* `idf.py build`; a board.
 
+### 9023 -- the way back to the launcher, from a box
+
+`feckless_launcher` answers "is there a launcher above this firmware" from
+the partition table, and goes back to it by picking the factory slot or
+restarting. A boxed app has no table and cannot restart the board, so
+Defeatist faked `esp_ota_*` and `esp_partition_*` in its `absent.c` and
+overrode `feckless_launcher_before_restart()` to say so as it ended -- one
+app's workaround, which every other app would have had to copy.
+
+Now, in an ELF built for a box, `feckless_launcher` compiles
+`src/launcher_box.c` in place of `src/feckless_launcher.c` (chosen at the
+end of the top-level CMakeLists.txt, as feckless_mail's swap is). It leaves
+`feckless_launcher_kind()` and `feckless_launcher_present()` undefined --
+imports, two new names in the box section -- and its
+`feckless_launcher_exit()` calls the weak `before_restart` hook, ends the
+app with `feckless_box_end_wish(FECKLESS_BOX_WISH_LAUNCHER)`, and returns
+if nothing is above. `feckless_box_calls` answers the two
+(`src/box_launcher.c`) from the launcher's own table where it links
+`feckless_launcher`: Avoidant is HOSTED, an app's own .bin flashed alone is
+NONE (so the app hides its exit), one installed in a launcher's slot is
+SLOT. A launcher without the component answers HOSTED: whatever loaded the
+box is a launcher. The launcher acts on the wish: Avoidant's menu comes
+back of itself; an app's own .bin calls its real `feckless_launcher_exit()`.
+
+Defeatist's fakes stop being reached once it builds with this (its
+`feckless_launcher` is the box's then); its override is still called.
+
+*Checked:* feckless_box_calls' host tests (the two answers, HOSTED with no
+feckless_launcher linked); `boxcalls_names.txt` regenerated (two more);
+both sources compiled with ESP-IDF 6.1.1's compiler and component flags.
+*Not checked:* `idf.py build`; a board.
+
 ## The `umode` branch
 
 Work toward running an app's ELF in RISC-V user mode, so that what the

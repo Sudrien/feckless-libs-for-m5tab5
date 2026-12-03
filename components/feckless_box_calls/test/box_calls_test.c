@@ -2087,6 +2087,10 @@ static void test_wifi(void)
     CHECK(call("kbd_ascii", 0x04, 0, 0, 0, 0, 0, 0, 0) == 'a');
     fake_kbd_n = 2;
 
+    /* 9023: a launcher above: HOSTED where the launcher does not link
+     * feckless_launcher, as here */
+    CHECK(C1("feckless_launcher_kind", 0) == 2 && C1("feckless_launcher_present", 0) == 1);
+
     /* 9021: mailsend through the box -- the account, the text and an
      * attachment copied into the launcher and sent; the result back; a
      * request that runs out of the box, or names too many attachments,

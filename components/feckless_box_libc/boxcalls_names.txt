@@ -454,3 +454,5 @@ kbd_present
 kbd_apple
 kbd_ascii
 feckless_box_mailsend
+feckless_launcher_kind
+feckless_launcher_present

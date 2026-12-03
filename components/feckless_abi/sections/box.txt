@@ -41,3 +41,7 @@ feckless_box_end_wish
 # 9021: mailsend() and mailsend_with(), which feckless_mail compiles in a
 # box's ELF as one request (mailsend_box.h), for the launcher to send.
 feckless_box_mailsend
+# 9023: is there a launcher above the app, from the launcher's partition
+# table; feckless_launcher in a box's ELF imports these (launcher_box.c).
+feckless_launcher_kind
+feckless_launcher_present
