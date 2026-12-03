@@ -34,7 +34,10 @@ gives `0009-<subject>.patch`. Write the subject as the subject.
 entry in the series at the end of `ARCHITECTURE.md`, which every patch
 adds itself to. Take the next one.
 
-**Where the numbering is now: the 9000 series, after v0.9.0.** The
+**Where the numbering is now: the 9000 series, on the `v0.13.x`
+branch.** 9001-9023 led through v0.10.0 to v0.13.0; the 9000s go on in
+v0.13.x's point releases (below), and a new series starts with the next
+minor release, which is the next breaking one. The
 8000s ran on through v0.8.x and into v0.9.0 (8016, `feckless_mail`, is
 in it), so the 9000s start after the v0.9.0 tag and carry the work
 toward the next release. A series is named for the release it leads to -- the 0000s toward v0.1.0,
@@ -50,15 +53,59 @@ series. Since v0.2.0 every feckless library is here; 1.0.0 waits on the
 ABI settling, with file I/O in it. **The first patch after a tag updates this
 paragraph** and opens the next series' heading in `ARCHITECTURE.md`.
 
-**The `umode` branch has a numbering of its own: `u-feckless-NNNN`.**
-Its patches are named `u-feckless-0001-<subject>.patch`, `u-feckless-0002-...`,
-and apply to the `umode` branch, not to main. They are numbered from
+**The `umode` branch had a numbering of its own: `u-feckless-NNNN`.**
+It merged into main before v0.11.0 and takes no more patches; nothing pins
+it. Its patches were named `u-feckless-0001-<subject>.patch`, `u-feckless-0002-...`,
+and applied to the `umode` branch, not to main. They are numbered from
 `--start-number 1` and renamed with the prefix; the subject has neither.
 Their `ARCHITECTURE.md` entries are under "The `umode` branch" at the end
 of the file, headed `u-feckless-NNNN`, so they cannot clash with a 9000
 patch that lands on main meanwhile. Look at the last `u-feckless` entry
 for the next number. When the branch merges, its entries move into the
 series of the release it goes into.
+
+## Branches and tags (9024)
+
+**Patches go to the release branch, `v0.13.x`, not to main.** A tag is
+made on that branch, and so is the bump that follows it. The branch stays
+until something breaking.
+
+- **What a point release takes:** new names, new components, new box
+  calls, fixes -- anything an app built against the previous tag still
+  builds and runs with. These are tagged `v0.13.1`, `v0.13.2`, and so on,
+  on `v0.13.x`.
+- **What breaking means here:** a name removed from `exports.txt` or a
+  section, a signature or a struct an exported function takes changed (a
+  new ABI version, below), a component removed or renamed, or a Kconfig an
+  app must now set. That is the next minor release: `v0.13.x` merges into
+  main, and `v0.14.x` starts from it, before its first tag `v0.14.0`. The
+  numbering starts a new series then (the paragraph above).
+- **Main** holds the last minor release's starting point and does not
+  carry the point releases' bumps, so its `version:` lines lag the branch.
+  Nothing should pin main.
+
+**Tagging a point release** (the bump workflow puts a tag `vX.Y.Z` on
+`vX.Y.x` when that branch exists, and on main otherwise, 0001 of v0.11.x):
+
+```sh
+git fetch origin
+git tag v0.13.1 origin/v0.13.x && git push origin v0.13.1
+```
+
+**Starting the next minor release**, when something breaking lands --
+the branch before the tag, or the bump goes to main:
+
+```sh
+git fetch origin
+git checkout main && git merge --ff-only origin/v0.13.x   # or a merge, if main moved
+git push origin main
+git push origin main:refs/heads/v0.14.x
+git tag v0.14.0 origin/v0.14.x && git push origin v0.14.0
+```
+
+The apps pin a tag, never a branch (`main/idf_component.yml`'s
+`version:`), all their feckless components at the same one. A point
+release needs no app change unless the app wants what it adds.
 
 **What a patch's `ARCHITECTURE.md` entry says:** its number and
 subject, one or two lines of what it does, how it was built or tested,

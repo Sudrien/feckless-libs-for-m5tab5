@@ -1679,6 +1679,18 @@ feckless_launcher linked); `boxcalls_names.txt` regenerated (two more);
 both sources compiled with ESP-IDF 6.1.1's compiler and component flags.
 *Not checked:* `idf.py build`; a board.
 
+### 9024 -- branches and tags, written down
+
+`CLAUDE.md` gains "Branches and tags": patches go to the release branch,
+`v0.13.x`, and a point release (`v0.13.1`, ...) is tagged there, where the
+bump workflow then commits; what counts as breaking (a name removed, a
+signature or exported struct changed, a component removed or renamed, a
+Kconfig an app must set) starts the next minor release, `v0.13.x` merged
+into main and `v0.14.x` branched from it before `v0.14.0`; the commands
+for both. The numbering paragraph says the 9000s go on in v0.13.x, and
+the `umode` paragraph that the branch has merged. `README.md`'s "Using
+them" says to pin a tag and what a point release promises. Text only.
+
 ## The `umode` branch
 
 Work toward running an app's ELF in RISC-V user mode, so that what the

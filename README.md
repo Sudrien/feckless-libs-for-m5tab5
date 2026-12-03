@@ -56,6 +56,12 @@ dependencies:
     version: "v0.3.0"
 ```
 
+Pin a tag, never a branch. Each minor release has a branch, `v0.13.x`
+now, where its point releases (`v0.13.1`, ...) are tagged; they add and
+fix, and an app built against an earlier tag of the same minor release
+builds with a later one. Something breaking starts the next minor
+release (`CLAUDE.md`, "Branches and tags").
+
 The components require each other by name, not by a git dependency, so
 the project's manifest is the one place a tag is written. Which ones a
 component needs:
