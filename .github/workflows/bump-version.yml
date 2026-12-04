@@ -2,6 +2,10 @@
 # to X.Y.Z, commits that to the default branch, and moves the tag onto
 # the commit -- every component at once, which feckless_abi's
 # CMakeLists.txt checks. From feckless-storage-handler-for-m5tab5's.
+#
+# 9027: then makes the tag's release, if there is none, and attaches
+# feckless_graphics_handler/fonts/psf -- the font files and their
+# licences -- as its assets, which gfx_fontfiles.h's URL names.
 name: Sync version from tag
 
 on:
@@ -64,3 +68,31 @@ jobs:
           git push origin "HEAD:refs/heads/$(git rev-parse --abbrev-ref HEAD)"
           git tag -f "$GITHUB_REF_NAME"
           git push -f origin "refs/tags/$GITHUB_REF_NAME"
+
+  # 9027: the font files, as the tag's release assets. After bump, so the
+  # files are the tagged commit's; --clobber, so re-running replaces them.
+  fonts:
+    needs: bump
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: Check the files against their sums
+        working-directory: components/feckless_graphics_handler/fonts/psf
+        run: sha256sum -c SHA256SUMS
+
+      - name: Release, with the fonts attached
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          dir=components/feckless_graphics_handler/fonts/psf
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --verify-tag --title "$TAG" \
+              --notes "Font files for CONFIG_FECKLESS_GFX_FONT_FILES: see $dir/README.md."
+          fi
+          gh release upload "$TAG" --clobber \
+            "$dir"/*.psfu "$dir"/SHA256SUMS "$dir"/LICENSE-*

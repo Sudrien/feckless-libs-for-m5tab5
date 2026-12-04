@@ -1750,6 +1750,17 @@ damaged halfwidth file still load the rest, with
 components/feckless_box_calls/test` passes. *Not checked:* an IDF build,
 or a board.
 
+### 9027 -- each release carries the font files
+
+`bump-version.yml` gains a `fonts` job after `bump`: it checks out the
+tag (now on the bump commit), runs `sha256sum -c` over
+`fonts/psf/SHA256SUMS`, creates the tag's release if there is none, and
+uploads the six `.psfu` files, `SHA256SUMS` and the three licences with
+`--clobber`. That is the URL `gfx_fontfiles.h` gives,
+`GFX_FONT_URL_BASE GFX_FONT_TAG "/" name`. *Not run:* it needs a tag
+pushed; the first tag after this is its test. Tags before it have no
+assets, so an app built against one cannot fetch fonts from it.
+
 ## The `umode` branch
 
 Work toward running an app's ELF in RISC-V user mode, so that what the
