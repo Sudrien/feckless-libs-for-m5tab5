@@ -79,10 +79,9 @@ jobs:
         with:
           ref: ${{ github.ref_name }}
 
-      - name: Check the files against their sums
-        working-directory: components/feckless_graphics_handler/fonts/psf
-        run: sha256sum -c SHA256SUMS
-
+      # 9028: a tag whose commit has no fonts (a branch they are not on)
+      # is said, not failed: `working-directory` on a missing directory
+      # stopped the job before any step could look.
       - name: Release, with the fonts attached
         env:
           GH_TOKEN: ${{ github.token }}
@@ -90,6 +89,12 @@ jobs:
         run: |
           set -euo pipefail
           dir=components/feckless_graphics_handler/fonts/psf
+          if [ ! -f "$dir/SHA256SUMS" ]; then
+            echo "::warning::$TAG has no $dir; no font assets attached."
+            echo "Tag a commit of the branch with 9025-9027 on it."
+            exit 0
+          fi
+          (cd "$dir" && sha256sum -c SHA256SUMS)
           if ! gh release view "$TAG" >/dev/null 2>&1; then
             gh release create "$TAG" --verify-tag --title "$TAG" \
               --notes "Font files for CONFIG_FECKLESS_GFX_FONT_FILES: see $dir/README.md."

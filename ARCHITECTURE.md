@@ -1761,6 +1761,20 @@ uploads the six `.psfu` files, `SHA256SUMS` and the three licences with
 pushed; the first tag after this is its test. Tags before it have no
 assets, so an app built against one cannot fetch fonts from it.
 
+### 9028 -- the fonts job says when a tag has no fonts
+
+v0.13.1's run failed at "start process '/usr/bin/bash' with working
+directory .../fonts/psf: No such file or directory". 9025-9027 had been
+pushed to main, and the tag to main's head, so the run used main's
+workflow -- with the fonts job -- while `bump` found `v0.13.x`, bumped it
+and moved the tag there, to a commit without `fonts/psf`. The job's
+checkout of the moved tag had no such directory, and `working-directory`
+fails the step before it runs. The check now runs in the release step,
+which says so and succeeds when the directory is not there. The remedy
+for v0.13.1 is not here: 9025-9028 go on `v0.13.x`, as CLAUDE.md's
+"Branches and tags" says patches do, and the next tag (v0.13.2) carries
+them. *Checked:* the YAML parses. *Not run.*
+
 ## The `umode` branch
 
 Work toward running an app's ELF in RISC-V user mode, so that what the
