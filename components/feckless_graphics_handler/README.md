@@ -85,6 +85,10 @@ Hangul from its pinned release (`GALMURI_VERSION`, by sha256), into
 `fonts/ark12/`; `tools/gen_arabixel.py` turns `Arabixel_Basic.ttf` into
 `fonts/arabixel/arabixel_tab.c`. Each script says why it exists.
 
+`tools/gen_psfu.py` turns those two tables into PSF2 files for the SD card
+(`fonts/psf/`, whose README lists them), the small built-in table
+`fonts/ark12_min/` and `include/gfx_fontfiles.h` (9025).
+
 ## Tests
 
 ```

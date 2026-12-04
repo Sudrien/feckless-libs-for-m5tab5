@@ -1691,6 +1691,28 @@ for both. The numbering paragraph says the 9000s go on in v0.13.x, and
 the `umode` paragraph that the branch has merged. `README.md`'s "Using
 them" says to pin a tag and what a point release promises. Text only.
 
+### 9025 -- the fonts as PSF2 files, and the built-in subset
+
+`tools/gen_psfu.py` writes the fonts as PSF2 (`.psfu`, the Linux console
+format) into `feckless_graphics_handler/fonts/psf/`, one file a source
+font and cell width: `ark12-half` (768), `ark12-full` (20,211),
+`galmuri11-full` (11,266 Hangul), `supplement-half` (`ipa12.py`'s 88 IPA
+glyphs), `supplement-full` (U+E000, the 3/2) and `arabixel` (226, with its
+advances in a block between the 32-byte header and the glyphs, which
+`headersize` lets other readers skip); with `SHA256SUMS` and copies of the
+three licences, so the directory is what a release carries. It reads the
+committed tables, not the sources, so the files are those tables' glyphs.
+The same run writes `fonts/ark12_min/` -- ark12's own format, 362 glyphs:
+Latin through Extended-A, U+2010-2027, U+2030-203A, the vulgar fractions
+and U+E000 -- and `include/gfx_fontfiles.h`, the files' names, sizes,
+sha256s and licences for an app to fetch them by. Data and tooling only:
+nothing is built from it until 9026.
+
+*Checked:* every `.psfu` decoded back (a Python reader written apart from
+the writer) is `ark12.c`'s glyphs exactly, all 32,334 accounted for;
+`file` names each as "PC Screen Font v2 data" with the right count and
+cell.
+
 ## The `umode` branch
 
 Work toward running an app's ELF in RISC-V user mode, so that what the
