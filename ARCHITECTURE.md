@@ -1775,6 +1775,17 @@ for v0.13.1 is not here: 9025-9028 go on `v0.13.x`, as CLAUDE.md's
 "Branches and tags" says patches do, and the next tag (v0.13.2) carries
 them. *Checked:* the YAML parses. *Not run.*
 
+### 9029 -- one branch: main
+
+9024's release branches go: `v0.13.x`, `v0.11.x` and `umode` are deleted
+on the remote, and every patch and tag is on main. `CLAUDE.md`'s
+"Branches and tags" becomes "One branch: main" (point and minor releases
+are both tags on main; no branches), the numbering paragraph says the
+9000s are on main, and `README.md` says to pin a tag or follow main --
+Defeatist follows main, with its lock recording the commit. The bump
+workflow needed no change: with no `vX.Y.x` branch it already commits to
+the default branch. Text only.
+
 ## The `umode` branch
 
 Work toward running an app's ELF in RISC-V user mode, so that what the

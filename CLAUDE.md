@@ -34,10 +34,10 @@ gives `0009-<subject>.patch`. Write the subject as the subject.
 entry in the series at the end of `ARCHITECTURE.md`, which every patch
 adds itself to. Take the next one.
 
-**Where the numbering is now: the 9000 series, on the `v0.13.x`
-branch.** 9001-9023 led through v0.10.0 to v0.13.0; the 9000s go on in
-v0.13.x's point releases (below), and a new series starts with the next
-minor release, which is the next breaking one. The
+**Where the numbering is now: the 9000 series, on main.** 9001-9023 led
+through v0.10.0 to v0.13.0; the 9000s go on in v0.13's point releases
+(below), and a new series starts with the next minor release, which is
+the next breaking one. The
 8000s ran on through v0.8.x and into v0.9.0 (8016, `feckless_mail`, is
 in it), so the 9000s start after the v0.9.0 tag and carry the work
 toward the next release. A series is named for the release it leads to -- the 0000s toward v0.1.0,
@@ -64,48 +64,44 @@ patch that lands on main meanwhile. Look at the last `u-feckless` entry
 for the next number. When the branch merges, its entries move into the
 series of the release it goes into.
 
-## Branches and tags (9024)
+## One branch: main (9029)
 
-**Patches go to the release branch, `v0.13.x`, not to main.** A tag is
-made on that branch, and so is the bump that follows it. The branch stays
-until something breaking.
+**There is one branch, main, and every patch goes to it.** 9024's release
+branches (`v0.13.x`, and `v0.11.x` and `umode` before it) are gone: v0.13.1
+was tagged where 9025-9027 were, on main, and the bump workflow moved the
+tag to `v0.13.x`, where they were not, so the release had no fonts (9028).
+With no `vX.Y.x` branch the workflow commits its bump to main, where the
+tag already is.
 
-- **What a point release takes:** new names, new components, new box
-  calls, fixes -- anything an app built against the previous tag still
-  builds and runs with. These are tagged `v0.13.1`, `v0.13.2`, and so on,
-  on `v0.13.x`.
-- **What breaking means here:** a name removed from `exports.txt` or a
-  section, a signature or a struct an exported function takes changed (a
-  new ABI version, below), a component removed or renamed, or a Kconfig an
-  app must now set. That is the next minor release: `v0.13.x` merges into
-  main, and `v0.14.x` starts from it, before its first tag `v0.14.0`. The
-  numbering starts a new series then (the paragraph above).
-- **Main** holds the last minor release's starting point and does not
-  carry the point releases' bumps, so its `version:` lines lag the branch.
-  Nothing should pin main.
+- **A point release** (`v0.13.2`, ...) is a tag on main: new names, new
+  components, new box calls, fixes -- anything an app built against the
+  previous tag still builds and runs with.
+- **A breaking change** -- a name removed from `exports.txt` or a section,
+  a signature or a struct an exported function takes changed (a new ABI
+  version, below), a component removed or renamed, or a Kconfig an app
+  must now set -- is the next minor tag on main, `v0.14.0`, and starts the
+  next series. There is no branch to make for it.
+- **Do not make branches.** Not for a release, not for an experiment
+  that lands later: one branch is what keeps a tag and its patches in the
+  same place.
 
-**Tagging a point release** (the bump workflow puts a tag `vX.Y.Z` on
-`vX.Y.x` when that branch exists, and on main otherwise, 0001 of v0.11.x):
-
-```sh
-git fetch origin
-git tag v0.13.1 origin/v0.13.x && git push origin v0.13.1
-```
-
-**Starting the next minor release**, when something breaking lands --
-the branch before the tag, or the bump goes to main:
+**Tagging**, any release:
 
 ```sh
 git fetch origin
-git checkout main && git merge --ff-only origin/v0.13.x   # or a merge, if main moved
-git push origin main
-git push origin main:refs/heads/v0.14.x
-git tag v0.14.0 origin/v0.14.x && git push origin v0.14.0
+git tag v0.13.2 origin/main && git push origin v0.13.2
 ```
 
-The apps pin a tag, never a branch (`main/idf_component.yml`'s
-`version:`), all their feckless components at the same one. A point
-release needs no app change unless the app wants what it adds.
+The bump workflow sets every manifest's `version:` to the tag, commits
+that to main, moves the tag onto the commit, and attaches the font files
+to the release (9027).
+
+**Pinning.** Defeatist follows main itself: its manifest names
+`version: "main"` for every feckless component, and its
+`dependencies.lock` records the commit it built with, so a patch here
+reaches it when its lock is moved, not before. Another app may pin a tag
+instead, all its feckless components at the same one; a point release
+needs no app change unless the app wants what it adds.
 
 **What a patch's `ARCHITECTURE.md` entry says:** its number and
 subject, one or two lines of what it does, how it was built or tested,
