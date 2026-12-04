@@ -117,3 +117,8 @@ bool usbhost_vbus_on(void) { return false; }
 #include "esp_random.h"
 uint32_t esp_random(void) { return 0xc0ffee11u; }
 void esp_fill_random(void *buf, size_t len) { memset(buf, 0x3c, len); }
+/* 9026 */
+esp_err_t gfx_font_load(const char *dir) { (void)dir; return ESP_ERR_NOT_FOUND; }
+uint32_t gfx_font_loaded(void) { return 3; }
+uint32_t gfx_font_wanted(void) { return 0x4E2D; }
+void gfx_font_wanted_clear(void) {}

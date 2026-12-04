@@ -12,11 +12,26 @@
 #
 # SPDX-License-Identifier: MIT
 
+# 9026: with CONFIG_FECKLESS_GFX_FONT_FILES the built-in tables are
+# fonts/ark12_min (ark12's format, Latin and the player's symbols) and an
+# empty arabixel, and the rest comes from the PSF2 files in fonts/psf,
+# read off the card (src/fontfiles.c). The include directory switches
+# with the table, so ark12.h's sizes are the table's. GFX_FONT_TAG is
+# this component's release, where those files are assets
+# (gfx_fontfiles.h).
+if(CONFIG_FECKLESS_GFX_FONT_FILES)
+    set(_ark12 "fonts/ark12_min")
+    set(_arabixel_tab "src/arabixel_none.c")
+else()
+    set(_ark12 "fonts/ark12")
+    set(_arabixel_tab "fonts/arabixel/arabixel_tab.c")
+endif()
+
 idf_component_register(
-    SRCS "src/lcd.c" "src/gfx.c"
-         "fonts/ark12/ark12.c"
-         "fonts/arabixel/arabixel_tab.c" "fonts/arabixel/arabixel_shape.c"
-    INCLUDE_DIRS "include" "fonts/ark12" "fonts/arabixel"
+    SRCS "src/lcd.c" "src/gfx.c" "src/fontfiles.c"
+         "${_ark12}/ark12.c"
+         "${_arabixel_tab}" "fonts/arabixel/arabixel_shape.c"
+    INCLUDE_DIRS "include" "${_ark12}" "fonts/arabixel"
     REQUIRES esp_lcd
     PRIV_REQUIRES esp_driver_ledc esp_driver_gpio esp_hw_support hal
                   esp_timer   # u-feckless-0032: the blit stats
@@ -24,3 +39,7 @@ idf_component_register(
                   esp_driver_ppa   # u-feckless-0057: the turn, in hardware
              esp_lcd_st7121
 )
+
+file(STRINGS "${CMAKE_CURRENT_LIST_DIR}/idf_component.yml" _gfx_v REGEX "^version:")
+string(REGEX REPLACE "^version:[ \t]*\"?([^\" \t]*)\"?.*" "\\1" _gfx_v "${_gfx_v}")
+target_compile_definitions(${COMPONENT_LIB} PUBLIC GFX_FONT_TAG="v${_gfx_v}")

@@ -16,6 +16,7 @@ came along unchanged.
 | `bidiline.h` | Right-to-left line order, brackets and mirroring. Header-only |
 | `logcut.h` | Shortening a UTF-8 string for a log line without splitting a letter. Header-only |
 | `ark12.h`, `arabixel.h` | The two font tables gfx draws from |
+| `gfx_fontfiles.h` | The font files `gfx_font_load()` reads off the card, with sizes and sha256s (9026) |
 
 Styled text -- `gfx_draw_text_style()`, bold, heavy and italic from the
 same glyphs, for Jinxed Writer's markdown -- looks like this at scales 2
@@ -69,6 +70,19 @@ any band after the PPA has refused one, is turned on the CPU as before.
 The engine reads PSRAM over DMA2D, so a project with PSRAM ECC or flash
 encryption on gets the driver's refusal and the CPU path.
 
+**Fonts from the card** (`CONFIG_FECKLESS_GFX_FONT_FILES`, 9026, off by
+default). On, the firmware carries only `fonts/ark12_min` -- Latin through
+Extended-A, common punctuation, the fractions, U+E000; a few KB rather
+than about 385 KB -- and the rest is drawn from the PSF2 files in
+`fonts/psf` once the app has put them somewhere and called
+`gfx_font_load(dir)`. Until then anything else is a notdef box, and
+`gfx_font_wanted()` returns the first such codepoint, for an app to offer
+the download on. Each release has the files as assets, at
+`GFX_FONT_URL_BASE GFX_FONT_TAG "/" name`; `gfx_fontfiles.h` has each
+one's size and sha256. It changes what the ABI's `ark12_*` and
+`arabixel_*` tables hold, so it is the launcher's choice, and an app that
+reads those tables itself must be built with the same setting.
+
 **Ship the font licences.** Ark Pixel is OFL-1.1: `fonts/ark12/LICENSE-OFL`
 goes with any redistribution of firmware built with it. So does
 `fonts/ark12/LICENSE-OFL-galmuri`: the table's Hangul is Galmuri11 by
@@ -97,6 +111,8 @@ make -C test
 
 `texttest` is the real `src/gfx.c` text path on the host, against
 `shim.h`'s stand-in for ESP-IDF; the other three are header-only.
+`fonttest` builds it with `CONFIG_FECKLESS_GFX_FONT_FILES` and checks
+every glyph `fonts/psf` gives back against the full built-in tables.
 
 ## Licence
 

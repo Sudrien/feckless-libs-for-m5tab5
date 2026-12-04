@@ -31,6 +31,7 @@
 #include "bidiline.h"      /* 6043 */
 
 #include "gfx.h"
+#include "fontfiles.h"      /* 9026 */
 #include "brightness.h"
 
 static const char *TAG = "tab5_gfx";
@@ -1093,6 +1094,14 @@ static glyph_t glyph_for(uint32_t cp)
         g.bits = true;
         return g;
     }
+    /* 9026: the card's fonts, with CONFIG_FECKLESS_GFX_FONT_FILES (where
+     * ark12 is only fonts/ark12_min and arabixel's table is empty). An
+     * Arabic glyph comes back with its own advance, as above. */
+    if (fontfiles_glyph(cp, &g.w, &g.adv, g.rows)) {
+        g.bits = true;
+        return g;
+    }
+    fontfiles_missed(cp);
     const bool wide = cp_is_wide(cp);
     memcpy(g.rows, wide ? NOTDEF_FULL : NOTDEF_HALF, sizeof(g.rows));
     g.w = wide ? ARK12_FULL_W : ARK12_HALF_W;

@@ -250,6 +250,37 @@ void gfx_draw_pct_centred(int cx, int y, int pct, uint16_t c);
 #define GFX_GLYPH_W_FULL(scale)  (ARK12_FULL_W * (scale) + (scale))
 #define GFX_GLYPH_H(scale)       (ARK12_H * (scale))
 
+/*
+ * 9026: the fonts from the card, with CONFIG_FECKLESS_GFX_FONT_FILES.
+ *
+ * The firmware then carries only fonts/ark12_min -- Latin through
+ * Extended-A, the punctuation and fractions the player draws, U+E000 --
+ * and everything else ark12 and arabixel drew is in the PSF2 files
+ * gfx_fontfiles.h lists (each release's assets). Without the option
+ * the full tables are built in, as before, and these do nothing.
+ *
+ * gfx_font_load(dir) reads every listed file found in dir (e.g.
+ * "/sd/.feckless/fonts") into PSRAM and draws from them at once, ahead
+ * of notdef, behind the built-in table. Call it again after fetching or
+ * replacing files: the old set is freed. ESP_OK when every file loaded;
+ * ESP_ERR_NOT_FOUND when some were not there, ESP_ERR_INVALID_RESPONSE
+ * when one was not a PSF2 font of the shape expected (the others still
+ * load); ESP_ERR_NOT_SUPPORTED without the option. It checks the shape
+ * of a file, not its sha256: an app that wants this release's files
+ * compares them with gfx_font_files[] before loading.
+ *
+ * gfx_font_loaded(): bit i set for gfx_font_files[i] loaded.
+ *
+ * gfx_font_wanted(): the first codepoint drawn as notdef since the last
+ * load or gfx_font_wanted_clear() while some file was not loaded -- 0 if
+ * none. What an app asks "download the fonts?" on. It cannot say whether
+ * a missing file has that codepoint, only that no loaded one does.
+ */
+esp_err_t gfx_font_load(const char *dir);
+uint32_t gfx_font_loaded(void);
+uint32_t gfx_font_wanted(void);
+void gfx_font_wanted_clear(void);
+
 /* Takes a Unicode codepoint, not a byte -- the strings the other
  * functions here walk are UTF-8, and a char cannot name 'ł'. */
 void gfx_draw_char(int x, int y, uint32_t cp, int scale, uint16_t c);

@@ -2,3 +2,6 @@ test/texttest
 test/bidilinetest
 test/logcuttest
 test/brightnesstest
+test/fonttest
+test/fonttest.tmp/
+test/*.o

@@ -567,6 +567,18 @@ H(c_gfx_draw_text_clipped)
     *ret = 0;
     return true;
 }
+/* 9026: the card's fonts. Loading reads the files with the host's stdio,
+ * as the box's own fopen() does; an app that takes storage_io's lease
+ * for its reads takes it around this too. */
+H(c_gfx_font_load)
+{
+    const char *s = str(w, a[0], FECKLESS_BOX_STR_MAX);
+    *ret = s ? (uint32_t)gfx_font_load(s) : (uint32_t)ESP_ERR_INVALID_ARG;
+    return true;
+}
+H(c_gfx_font_loaded) { (void)w; (void)a; *ret = gfx_font_loaded(); return true; }
+H(c_gfx_font_wanted) { (void)w; (void)a; *ret = gfx_font_wanted(); return true; }
+H(c_gfx_font_wanted_clear) { (void)w; (void)a; gfx_font_wanted_clear(); *ret = 0; return true; }
 H(c_gfx_text_rtl)
 {
     const char *s = str(w, a[0], FECKLESS_BOX_STR_MAX);
@@ -718,6 +730,8 @@ static const feckless_umode_call_t s_own[] = {
     /* u-feckless-0059: gfx_px reads the size gfx_set_rotation() changes, so
      * locked as that is; gfx_rotation reads one value, as gfx_w does. */
     FN(gfx_px), FNU(gfx_rotation),
+    /* 9026: the card's fonts; the two that read a flag need no lock. */
+    FN(gfx_font_load), FNU(gfx_font_loaded), FNU(gfx_font_wanted), FNU(gfx_font_wanted_clear),
 };
 
 #define OWN_N (sizeof s_own / sizeof s_own[0])

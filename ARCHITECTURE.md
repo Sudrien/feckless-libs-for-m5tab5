@@ -1713,6 +1713,43 @@ the writer) is `ark12.c`'s glyphs exactly, all 32,334 accounted for;
 `file` names each as "PC Screen Font v2 data" with the right count and
 cell.
 
+### 9026 -- fonts from the card: CONFIG_FECKLESS_GFX_FONT_FILES
+
+A launcher's option, off by default, so nothing changes for anyone who
+does not set it. On, `feckless_graphics_handler` builds `fonts/ark12_min`
+in place of `fonts/ark12` (the include directory switches with it, so
+`ark12.h`'s sizes are the table's) and an empty arabixel table
+(`src/arabixel_none.c`; shaping needs no glyphs), and `src/fontfiles.c`
+draws the rest from 9025's PSF2 files. `gfx_font_load(dir)` reads each
+file `gfx_fontfiles.h` lists that is in `dir` into PSRAM, checks it is
+PSF2 with a Unicode table, 12 rows and the width its name says, and
+builds one sorted index of every codepoint (earlier file wins a
+duplicate); a load builds the new set unlocked and swaps it in under a
+mutex that each lookup holds for the copy-out. `gfx.c`'s `glyph_for()`
+asks it after ark12 and arabixel, before notdef; a notdef drawn while a
+file is missing is remembered as `gfx_font_wanted()`, cleared by a load or
+`gfx_font_wanted_clear()`. `gfx_font_loaded()` is a mask over
+`gfx_font_files[]`. With the option off the four are stubs.
+`GFX_FONT_TAG` ("v" and this component's version) is a public compile
+definition, for the release URL.
+
+**Not a break.** exports.txt gains the four names (compatible), and
+`ark12_*`/`arabixel_*` stay: with the option they are the small tables,
+which an app reading them inline gets -- the Kconfig help says so, and
+that such an app must be built with the same setting. The box answers the
+four (`gfx_font_load` locked, it reads the card; the rest unlocked), and
+`boxcalls_names.txt` has them.
+
+*Checked, on a host:* `make -C components/feckless_graphics_handler/test`,
+the new `fonttest` among them, under ASan/UBSan: Latin draws without
+asking, 中 asks for U+4E2D; after `gfx_font_load("../fonts/psf")` every one
+of the full tables' 32,334 ark12 and 226 arabixel glyphs comes back from
+the files with the same rows, width and advance; a missing Galmuri and a
+damaged halfwidth file still load the rest, with
+`ESP_ERR_INVALID_RESPONSE`, and Hangul asks again. `make -C
+components/feckless_box_calls/test` passes. *Not checked:* an IDF build,
+or a board.
+
 ## The `umode` branch
 
 Work toward running an app's ELF in RISC-V user mode, so that what the

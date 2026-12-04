@@ -61,6 +61,7 @@ typedef int esp_err_t;
 #define ESP_ERR_INVALID_SIZE      0x104   /* 6042: folderart.c */
 #define ESP_ERR_NOT_SUPPORTED     0x106   /* 6042: folderart.c */
 #define ESP_ERR_INVALID_STATE     0x103
+#define ESP_ERR_INVALID_RESPONSE  0x108   /* 9026: fontfiles.c */
 
 #define ESP_LOGE(tag, ...)        do { (void)(tag); } while (0)
 #define ESP_LOGW(tag, ...)        do { (void)(tag); } while (0)

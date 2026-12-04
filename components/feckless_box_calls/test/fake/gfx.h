@@ -36,3 +36,8 @@ void gfx_draw_text_tail(int x, int y, const char *s, int scale, int max_w, uint1
 void gfx_draw_text_clipped(int x, int y, int win_x, int win_w, const char *s, int scale, uint16_t c);
 bool gfx_text_rtl(const char *s);
 int gfx_para_rows(const char *s, int scale, int max_w);
+/* 9026 */
+esp_err_t gfx_font_load(const char *dir);
+uint32_t gfx_font_loaded(void);
+uint32_t gfx_font_wanted(void);
+void gfx_font_wanted_clear(void);

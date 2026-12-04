@@ -119,6 +119,10 @@ esp_restart
 feckless_box_end_wish
 gfx_px
 gfx_rotation
+gfx_font_load
+gfx_font_loaded
+gfx_font_wanted
+gfx_font_wanted_clear
 feckless_abi_storage_v2
 f_open
 f_read

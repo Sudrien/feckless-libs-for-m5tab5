@@ -37,4 +37,23 @@ menu "feckless_graphics_handler"
             turned on the CPU either way. If the PPA cannot be had or a turn
             fails, gfx logs it once and uses the CPU from then on.
 
+    config FECKLESS_GFX_FONT_FILES
+        bool "Fonts from the SD card, not built in"
+        default n
+        help
+            9026. Off, ark12 (about 385 KB: Latin, Cyrillic, Greek, kana,
+            CJK, Hangul) and arabixel are compiled in, as before. On, only
+            fonts/ark12_min is (a few KB: Latin through Extended-A, the
+            common punctuation, the vulgar fractions and U+E000), and the
+            rest is drawn from the PSF2 files in fonts/psf once the app
+            has put them on the card and called gfx_font_load(); until
+            then other characters are notdef boxes, and gfx_font_wanted()
+            says one was drawn.
+
+            A launcher's choice, and it changes what the ABI's ark12_* and
+            arabixel_* tables hold: an app that reads them itself (the
+            inline ark12_glyph()) gets the small subset, and must be built
+            with the same setting, since ark12.h's sizes follow it. Apps
+            that draw through gfx_draw_text() and the rest see the files.
+
 endmenu

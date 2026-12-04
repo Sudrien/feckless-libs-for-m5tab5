@@ -48,6 +48,9 @@ feckless_umode_load(image, size, calls, n, 4 << 20, 64 << 10, &app);
   `ark12_glyph()`: `ark12_runs`, `ark12_flags`, `ark12_ckpt`,
   `ark12_litbase`, `ark12_lit`, `ark12_tiles`, about 380 KB, copied into the
   box only if the app imports them.
+- **The card's fonts** (9026): `gfx_font_load` (the path copied out of the
+  box; the host's stdio reads the files), `gfx_font_loaded`,
+  `gfx_font_wanted`, `gfx_font_wanted_clear` (unlocked: they read a flag).
 - **gfx**: `gfx_fill_rect`, `gfx_fill_circle`, `gfx_blit`, `gfx_draw_text`,
   `gfx_text_w`, `gfx_wrap_line`, `gfx_draw_para` (eight arguments: the
   eighth comes through `t0`).

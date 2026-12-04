@@ -69,6 +69,10 @@ gfx_fill_poly
 gfx_fill_rect
 gfx_fill_star
 gfx_filter
+gfx_font_load
+gfx_font_loaded
+gfx_font_wanted
+gfx_font_wanted_clear
 gfx_h
 gfx_init
 gfx_landscape
