@@ -20,3 +20,9 @@ components/feckless_graphics_handler/test/blittest
 # 9030
 components/feckless_console/test/pathtest
 components/feckless_console/test/rx_host
+# 9034: three more host-test binaries that were committed; one built on
+# x86-64 is an "Exec format error" anywhere else, and make, finding it
+# newer than its sources, never rebuilt it.
+components/feckless_drivers/test/hidrpttest
+components/feckless_drivers/test/kbdqtest
+components/feckless_launcher/test/launchertest
