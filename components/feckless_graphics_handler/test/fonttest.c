@@ -7,9 +7,10 @@
  *  - before a load: a Latin title draws without asking for anything, a
  *    kanji draws as notdef and gfx_font_wanted() names it;
  *  - gfx_font_load() of fonts/psf: every file loads, and every glyph the
- *    full built-in tables have -- all 32,334 of ark12, all 226 of
- *    arabixel -- comes back from the files with the same rows, width and
- *    advance, and wanted() is clear;
+ *    full built-in tables have -- all of ark12, all 226 of arabixel --
+ *    comes back from the files with the same width and advance, and the
+ *    same rows but for the Hangul Compatibility Jamo, which Fusion Pixel
+ *    draws from Ark and ark12 from Galmuri; and wanted() is clear;
  *  - a missing file and a damaged one: the rest still load, and the
  *    return says which kind of trouble it was.
  *
@@ -77,8 +78,9 @@ static void test_every_glyph(void)
         uint16_t want[12], got[12];
         int ww = 0, gw = 0, ga = 0;
         if (!full_glyph(cp, &ww, want)) { bad++; continue; }
+        const bool jamo = cp >= 0x3130 && cp <= 0x318F;
         if (!fontfiles_glyph(cp, &gw, &ga, got) || gw != ww || ga != ww + 1
-            || memcmp(want, got, sizeof want)) {
+            || (!jamo && memcmp(want, got, sizeof want))) {
             if (bad++ < 5) printf("  U+%04X: files differ from ark12\n", (unsigned)cp);
         }
     }
@@ -105,28 +107,29 @@ static void test_every_glyph(void)
 
 static void test_partial(void)
 {
-    /* Galmuri missing, Ark's halfwidth damaged in its header. */
+    /* Arabixel missing, Fusion's halfwidth damaged in its header. */
     const char *dir = "fonttest.tmp";
     char cmd[64], from[160], to[160];
     snprintf(cmd, sizeof cmd, "rm -rf %s && mkdir %s", dir, dir);
     if (system(cmd) != 0) { printf("mkdir failed\n"); exit(1); }
     for (int i = 0; i < GFX_FONT_FILES; i++) {
         const char *nm = gfx_font_files[i].name;
-        if (!strcmp(nm, "galmuri11-full.psfu")) continue;
+        if (!strcmp(nm, "arabixel.psfu")) continue;
         snprintf(from, sizeof from, PSF "/%s", nm);
         snprintf(to, sizeof to, "%s/%s", dir, nm);
-        copy_file(from, to, !strcmp(nm, "ark12-half.psfu") ? 28 : -1);  /* its width */
+        copy_file(from, to, !strcmp(nm, "fusion12-half.psfu") ? 28 : -1);  /* its width */
     }
     const esp_err_t e = gfx_font_load(dir);
     CHECK(e == ESP_ERR_INVALID_RESPONSE, "damaged file: 0x%x", (unsigned)e);
     const uint32_t m = gfx_font_loaded();
-    CHECK(!(m & 1u) && !(m & 4u) && (m & 2u) && (m & 32u), "loaded mask 0x%x", (unsigned)m);
+    CHECK(m == 0x0Eu, "loaded mask 0x%x", (unsigned)m);
     uint16_t rows[12];
     int w, a;
-    CHECK(fontfiles_glyph(0x4E2D, &w, &a, rows) && w == 12, "no U+4E2D from ark12-full");
-    CHECK(!fontfiles_glyph(0xD55C, &w, &a, rows), "U+D55C without its file");
-    gfx_draw_text(10, 10, "\xed\x95\x9c", 3, 700, 0xFFFF);
-    CHECK(gfx_font_wanted() == 0xD55C, "wanted U+%04X, not U+D55C", (unsigned)gfx_font_wanted());
+    CHECK(fontfiles_glyph(0x4E2D, &w, &a, rows) && w == 12, "no U+4E2D from fusion12-full");
+    CHECK(fontfiles_glyph(0xD55C, &w, &a, rows) && w == 12, "no U+D55C from fusion12-full");
+    CHECK(!fontfiles_glyph(0xFE8D, &w, &a, rows), "U+FE8D without its file");
+    gfx_draw_text(10, 10, "\xef\xba\x8d", 3, 700, 0xFFFF);   /* U+FE8D, isolated alef */
+    CHECK(gfx_font_wanted() == 0xFE8D, "wanted U+%04X, not U+FE8D", (unsigned)gfx_font_wanted());
 
     snprintf(cmd, sizeof cmd, "rm -rf %s", dir);
     if (system(cmd) != 0) printf("rm failed\n");

@@ -8,17 +8,19 @@ Reads the committed tables, never the fonts' sources: fonts/ark12/ark12.c
 (gen_ark12.py's output, Ark Pixel with Galmuri11's Hangul and the glyphs
 drawn here) and fonts/arabixel/arabixel_tab.c (gen_arabixel.py's). So run
 it after either of those, and its output is what they hold, byte for byte.
+The two Fusion Pixel files are gen_fusion.py's, already in fonts/psf/:
+this lists them, first, and copies their licences.
 
 Writes, into fonts/psf/:
 
-    ark12-half.psfu       Ark Pixel's 6x12 glyphs              OFL-1.1
-    ark12-full.psfu       Ark Pixel's 12x12 glyphs             OFL-1.1
-    galmuri11-full.psfu   Galmuri11's Hangul, 12x12            OFL-1.1
+    (fusion12-half.psfu   Fusion Pixel 12px, 6x12              OFL-1.1, gen_fusion.py)
+    (fusion12-full.psfu   Fusion Pixel 12px, 12x12             OFL-1.1, gen_fusion.py)
     supplement-half.psfu  drawn here: ipa12.py's IPA, 6x12     OFL-1.1
     supplement-full.psfu  drawn here: U+E000 3/2, 12x12        OFL-1.1
     arabixel.psfu         Arabixel Basic, 12x12, own advances  CC BY 4.0
     SHA256SUMS            what sha256sum -c reads
-    LICENSE-OFL, LICENSE-OFL-galmuri, LICENSE-CC-BY   copied, to travel with them
+    LICENSE-OFL, LICENSE-OFL-fusion, LICENSE-OFL-ark, LICENSE-OFL-cubic11,
+    LICENSE-OFL-galmuri, LICENSE-CC-BY   copied, to travel with them
     ../../include/gfx_fontfiles.h   names, sizes and hashes, for an app
 
 and fonts/ark12_min/ark12.{c,h}: the built-in subset, in ark12's own
@@ -92,11 +94,13 @@ MIN_RANGES = [
 
 # Load order, which is also priority: where two files have one
 # codepoint, the earlier one draws it. Ark first, as ark12.c had it.
+# Fusion Pixel (gen_fusion.py) first: Ark Pixel with Cubic 11's and
+# Galmuri's glyphs where Ark has none, so it is everything ark12-half,
+# ark12-full and galmuri11-full were, and more.
 FILES = [
     # name, cell width, licence file, what it is
-    ("ark12-half.psfu", 6, "LICENSE-OFL", "Ark Pixel 12px, halfwidth"),
-    ("ark12-full.psfu", 12, "LICENSE-OFL", "Ark Pixel 12px, fullwidth"),
-    ("galmuri11-full.psfu", 12, "LICENSE-OFL-galmuri", "Galmuri11 Hangul"),
+    ("fusion12-half.psfu", 6, "LICENSE-OFL-fusion", "Fusion Pixel 12px, halfwidth"),
+    ("fusion12-full.psfu", 12, "LICENSE-OFL-fusion", "Fusion Pixel 12px, fullwidth"),
     ("supplement-half.psfu", 6, "LICENSE-OFL", "drawn here: IPA"),
     ("supplement-full.psfu", 12, "LICENSE-OFL", "drawn here: 3/2"),
     ("arabixel.psfu", 12, "LICENSE-CC-BY", "Arabixel Basic"),
@@ -197,8 +201,9 @@ def header(files: list[tuple[str, bytes, str, str, int]]) -> str:
  * component's (GFX_FONT_TAG, which its CMakeLists.txt defines from
  * idf_component.yml). Order is priority, as gfx_font_load() uses it.
  *
- * Licences: the files are OFL-1.1 (Ark Pixel, Galmuri11, and the
- * supplement drawn from Ark) and CC BY 4.0 (Arabixel Basic); the licence
+ * Licences: the files are OFL-1.1 (Fusion Pixel -- itself Ark Pixel,
+ * Cubic 11 and Galmuri -- and the supplement drawn from Ark) and CC BY
+ * 4.0 (Arabixel Basic); every licence below travels with them; the licence
  * named beside each is a file of the same release and must travel with
  * it. This header is MIT.
  *
@@ -224,9 +229,10 @@ static const gfx_font_file_t gfx_font_files[GFX_FONT_FILES] = {{
 
 /* The licence files a download fetches beside the fonts. */
 static const char *const gfx_font_licences[] = {{
-    "LICENSE-OFL", "LICENSE-OFL-galmuri", "LICENSE-CC-BY",
+    "LICENSE-OFL", "LICENSE-OFL-fusion", "LICENSE-OFL-ark", "LICENSE-OFL-cubic11",
+    "LICENSE-OFL-galmuri", "LICENSE-CC-BY",
 }};
-#define GFX_FONT_LICENCES 3
+#define GFX_FONT_LICENCES 6
 """
 
 
@@ -237,18 +243,21 @@ def main() -> None:
         w, rows = g[cp]
         if is_supplement(cp):
             name = "supplement-half.psfu" if w == ark.HALF_W else "supplement-full.psfu"
-        elif is_galmuri(cp):
-            if w != ark.FULL_W:
-                sys.exit(f"galmuri U+{cp:04X} is not fullwidth")
-            name = "galmuri11-full.psfu"
-        else:
-            name = "ark12-half.psfu" if w == ark.HALF_W else "ark12-full.psfu"
-        buckets[name].append((cp, rows))
+            buckets[name].append((cp, rows))
 
     ab = arabixel_glyphs()
     os.makedirs(PSF_DIR, exist_ok=True)
     made = []
     for name, width, lic, desc in FILES:
+        if name.startswith("fusion12-"):
+            path = os.path.join(PSF_DIR, name)
+            if not os.path.exists(path):
+                sys.exit(f"{name} missing: run ./tools/gen_fusion.py first")
+            blob = open(path, "rb").read()
+            n = struct.unpack_from("<I", blob, 16)[0]
+            made.append((name, blob, lic, desc, n))
+            print(f"{name}: {n} glyphs, {len(blob)} bytes (gen_fusion.py's)", file=sys.stderr)
+            continue
         if name == "arabixel.psfu":
             blob = psf2([(cp, rows) for cp, _, rows in ab], width, [w for _, w, _ in ab])
             n = len(ab)
@@ -266,7 +275,10 @@ def main() -> None:
     # are this directory as it stands.
     for src, dst in (("ark12/LICENSE-OFL", "LICENSE-OFL"),
                      ("ark12/LICENSE-OFL-galmuri", "LICENSE-OFL-galmuri"),
-                     ("arabixel/LICENSE.txt", "LICENSE-CC-BY")):
+                     ("arabixel/LICENSE.txt", "LICENSE-CC-BY"),
+                     ("fusion/LICENSE-OFL-fusion", "LICENSE-OFL-fusion"),
+                     ("fusion/LICENSE-OFL-ark", "LICENSE-OFL-ark"),
+                     ("fusion/LICENSE-OFL-cubic11", "LICENSE-OFL-cubic11")):
         shutil.copyfile(os.path.join(COMP, "fonts", src), os.path.join(PSF_DIR, dst))
     with open(HEADER_OUT, "w") as f:
         f.write(header(made))
