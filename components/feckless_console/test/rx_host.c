@@ -8,6 +8,7 @@
  * SPDX-License-Identifier: MIT
  */
 #include <poll.h>
+#include <signal.h>
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
@@ -49,6 +50,10 @@ int main(int argc, char **argv)
         if (!strcmp(argv[i], "-g")) g = true;
     }
     if (i >= argc) { fprintf(stderr, "usage: rx_host [-f] [-g] <dir>\n"); return 2; }
+    /* A sender that is gone is a write that fails, not a SIGPIPE that
+     * kills us before we print, and before ymodem_receive() removes the
+     * .part file -- which run.sh's cut test checks. */
+    signal(SIGPIPE, SIG_IGN);
     const ymodem_io_t io = { .read = rd, .flush_in = fl, .write = wr };
     ymodem_result_t res;
     bool ok = ymodem_receive(&io, argv[i], force, g, &res);
