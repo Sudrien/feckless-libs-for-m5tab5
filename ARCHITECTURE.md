@@ -1815,6 +1815,22 @@ the four sources compiled with -c for the P4 at -Og, -Os and -O2, -Wall
 -Wextra -Werror, against ESP-IDF 6.1.1's headers and its riscv32-esp-elf
 15.2.0; not linked into a firmware here.
 
+### 9031 -- feckless_console: a reply is never split by a log line
+
+Seen writing Avoidant's and Errant's sides of 9030, before either ran it:
+beside an app that keeps logging, a reply line could be torn. fcon_reply()
+wrote a line as a vprintf and a putchar, two calls another task's printf
+could fall between; and a log line from the app could land inside a
+reply, or the reply inside the log line's prefix and message, which the
+web flasher reads as a damaged "ECHO" and blames on a second program
+holding the port. Now a reply is one fwrite, and the logs are off while a
+command answers -- from its line arriving to its last reply -- and back
+as they were after; rb still turns them off for its whole transfer.
+Between commands the logs go on as the firmware set them.
+
+Host: test/ unchanged and passing. Device: console.c compiled for the P4
+at -Og, -Os and -O2 against ESP-IDF 6.1.1, -Werror; not run.
+
 ## The `umode` branch
 
 Work toward running an app's ELF in RISC-V user mode, so that what the

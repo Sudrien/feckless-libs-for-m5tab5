@@ -35,13 +35,19 @@ static const char *TAG = "console";
 static fcon_config_t s_cfg;
 static bool s_started;
 
+/* One write a line (9031): a line made of a vprintf and a putchar could
+ * be split by another task's printf between the two. */
 void fcon_reply(const char *fmt, ...)
 {
+    char line[FCON_LINE_MAX + 128];
     va_list ap;
     va_start(ap, fmt);
-    vprintf(fmt, ap);
+    int n = vsnprintf(line, sizeof line - 1, fmt, ap);
     va_end(ap);
-    putchar('\n');
+    if (n < 0) return;
+    if ((size_t)n > sizeof line - 2) n = (int)(sizeof line - 2);
+    line[n++] = '\n';
+    fwrite(line, 1, (size_t)n, stdout);
     fflush(stdout);
 }
 #define reply fcon_reply
@@ -503,8 +509,16 @@ static void console_task(void *arg)
         while (len && line[len - 1] == ' ') line[--len] = '\0';
         char *start = line;
         while (*start == ' ') start++;
+        /* 9031: the logs are off while a command answers, so no log
+         * line from another task -- an app beside this keeps logging --
+         * lands inside a reply, nor a reply inside a log line; rb turns
+         * them off for its transfer as it always did. Back as they were
+         * after the last line. */
+        esp_log_level_t was = esp_log_level_get("*");
+        esp_log_level_set("*", ESP_LOG_NONE);
         if (overflow) reply("ERR line too long");
         else if (*start) handle(start);
+        esp_log_level_set("*", was);
         len = 0;
         overflow = false;
     }

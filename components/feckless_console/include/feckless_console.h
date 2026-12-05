@@ -42,8 +42,10 @@
  * drive (the leading slash may be left off); ".." is refused.
  *
  * The port is shared with the logs, which go through the same driver
- * (the console installs it): a host skips lines it does not expect. A
- * firmware that wants a quieter port sets log_level.
+ * (the console installs it): a host skips lines it does not expect. The
+ * logs are off while a command answers (9031), so a log line never lands
+ * inside a reply; between commands they go on as the firmware set them.
+ * A firmware that wants a quieter port sets log_level.
  *
  * SPDX-License-Identifier: MIT
  */
