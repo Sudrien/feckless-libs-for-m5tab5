@@ -279,9 +279,32 @@ static void test_calls(void)
     CHECK(feckless_umode_calls_ext(&w, hs, a, &z) && z == 0);
 }
 
+/* The box's addresses are 32 bits, as on the P4, so its memory has to be
+ * below 4 GB. MAP_32BIT says so on x86-64 only; elsewhere (aarch64, a
+ * Raspberry Pi) ask for a few low addresses as hints, refusing to
+ * replace anything there, and take the first that lands low. */
+static void *map_low(void)
+{
+#ifdef MAP_32BIT
+    return mmap(NULL, MEM_SIZE, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_32BIT, -1, 0);
+#else
+#ifndef MAP_FIXED_NOREPLACE
+#define MAP_FIXED_NOREPLACE 0
+#endif
+    for (uintptr_t hint = 0x10000000u; hint < 0xf0000000u; hint += 0x10000000u) {
+        void *p = mmap((void *)hint, MEM_SIZE, PROT_READ | PROT_WRITE,
+                       MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
+        if (p == MAP_FAILED) continue;
+        if ((uintptr_t)p <= 0xffffffffu - MEM_SIZE) return p;
+        munmap(p, MEM_SIZE);
+    }
+    return MAP_FAILED;
+#endif
+}
+
 int main(void)
 {
-    mem = mmap(NULL, MEM_SIZE, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_32BIT, -1, 0);
+    mem = map_low();
     if (mem == MAP_FAILED || (uintptr_t)mem > 0xffffffffu - MEM_SIZE) {
         printf("no memory below 4 GB for the box\n");
         return 1;
