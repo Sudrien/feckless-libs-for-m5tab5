@@ -1,8 +1,11 @@
-# The components' host tests, on every push and pull request.
+# The components' host tests: for a release tag (bump-version.yml calls
+# this before the fonts go up), a pull request, or by hand from the
+# Actions tab. Not on every push to main (9033).
 name: Host tests
 
 on:
-  push:
+  workflow_call:
+  workflow_dispatch:
   pull_request:
 
 permissions:

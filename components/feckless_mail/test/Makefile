@@ -16,7 +16,7 @@ CC ?= cc
 GFX := ../../feckless_graphics_handler
 INC := -I../include -I../../feckless_keyboard/include -I../../feckless_nvs_handler/include \
        -I$(GFX)/include -I$(GFX)/fonts/ark12 -I$(GFX)/fonts/arabixel -I$(GFX)/test/fake -I$(GFX)/test
-GFXSRC := $(GFX)/test/shim.c $(GFX)/src/gfx.c $(GFX)/fonts/ark12/ark12.c \
+GFXSRC := $(GFX)/test/shim.c $(GFX)/src/gfx.c $(GFX)/src/fontfiles.c $(GFX)/fonts/ark12/ark12.c \
           $(GFX)/fonts/arabixel/arabixel_tab.c $(GFX)/fonts/arabixel/arabixel_shape.c
 SMTPSRC := smtptest.c ../src/mailsmtp.c ../src/mailcfg.c fake_nvs.c $(GFX)/test/shim.c
 SRC := mailtest.c fake_nvs.c ../src/mailcfg.c ../src/mailform.c ../../feckless_keyboard/src/feckless_keyboard.c

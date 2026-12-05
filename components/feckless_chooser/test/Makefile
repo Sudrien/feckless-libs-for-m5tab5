@@ -40,7 +40,7 @@ run: choosertest
 warn:
 	$(CC) $(WARNCFLAGS) -c -o /dev/null ../src/feckless_chooser.c
 
-GFXSRC := $(GFX)/test/shim.c $(GFX)/src/gfx.c $(GFX)/fonts/ark12/ark12.c \
+GFXSRC := $(GFX)/test/shim.c $(GFX)/src/gfx.c $(GFX)/src/fontfiles.c $(GFX)/fonts/ark12/ark12.c \
           $(GFX)/fonts/arabixel/arabixel_tab.c $(GFX)/fonts/arabixel/arabixel_shape.c
 
 preview: render.c $(SRC) $(HDR)

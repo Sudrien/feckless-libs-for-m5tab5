@@ -33,7 +33,7 @@ run: kbdtest
 warn:
 	$(CC) $(WARNCFLAGS) -c -o /dev/null ../src/feckless_keyboard.c
 
-GFXSRC := $(GFX)/test/shim.c $(GFX)/src/gfx.c $(GFX)/fonts/ark12/ark12.c \
+GFXSRC := $(GFX)/test/shim.c $(GFX)/src/gfx.c $(GFX)/src/fontfiles.c $(GFX)/fonts/ark12/ark12.c \
           $(GFX)/fonts/arabixel/arabixel_tab.c $(GFX)/fonts/arabixel/arabixel_shape.c
 
 preview: render.c ../src/feckless_keyboard.c ../include/feckless_keyboard.h

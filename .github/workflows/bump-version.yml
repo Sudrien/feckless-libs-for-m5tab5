@@ -69,10 +69,16 @@ jobs:
           git tag -f "$GITHUB_REF_NAME"
           git push -f origin "refs/tags/$GITHUB_REF_NAME"
 
+  # 9033: the host tests run for the tag, not for every push; a release
+  # gets no font assets unless they pass.
+  test:
+    needs: bump
+    uses: ./.github/workflows/test.yml
+
   # 9027: the font files, as the tag's release assets. After bump, so the
   # files are the tagged commit's; --clobber, so re-running replaces them.
   fonts:
-    needs: bump
+    needs: [bump, test]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
