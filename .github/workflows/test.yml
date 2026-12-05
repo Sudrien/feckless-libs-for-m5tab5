@@ -28,6 +28,11 @@ jobs:
       # 9012: over the real storage_list.c.
       - name: feckless_chooser
         run: make -C components/feckless_chooser/test
+      # 9030: the receiver against lrzsz's sz, and fcon_path().
+      - name: feckless_console tools
+        run: sudo apt-get install -y --no-install-recommends lrzsz
+      - name: feckless_console
+        run: make -C components/feckless_console/test
       - name: feckless_mail
         run: make -C components/feckless_mail/test
       # 8012, 8013: the generator on a fixture.

@@ -1786,6 +1786,35 @@ Defeatist follows main, with its lock recording the commit. The bump
 workflow needed no change: with no `vX.Y.x` branch it already commits to
 the default branch. Text only.
 
+### 9030 -- feckless_console: Avoidant's console, for any firmware
+
+Avoidant's line console and YMODEM receiver, moved here so an app's own
+standalone `.bin` can take files over the cable too -- Errant Moving
+Map's, beside the map, for the `.pmtiles` it reads. Avoidant's console.c,
+ymodem.c, vol.c, xfer.c and sha256.c become `src/console.c`,
+`src/ymodem.c`, `src/paths.c` (fcon_path(), alone so the host test checks
+it) and `src/sha256.c`; the commands, the raw FIFO reads during a
+transfer and the `.part`-then-rename writes are as they were.
+
+What was Avoidant's own comes in through `fcon_config_t`: the title, more
+`version` lines (its "ABI feckless v1"), its own commands (install, boot,
+reboot), the lock around volume work (its work_lock), the log level, and
+the task's core and priority. `version` now ends with `CONSOLE feckless
+1`, so a host knows the command set whatever the title. Two changes: the
+logs are turned off before `READY` rather than after it -- a firmware
+that keeps them on, as Errant does, could otherwise put a line between
+`READY` and the first block -- and back on after the last reply. The
+SHA-256's names carry `fcon_`, so a firmware with its own links both.
+
+Host: `test/`, 16 path checks under ASan and UBSan, and Avoidant's
+run.sh (rx_host against lrzsz 0.12.21's sz, now with a stdio stand-in
+for the card writer that Avoidant's u-avoidant-0013 left its test
+without): YMODEM and YMODEM-G batches, an empty file and one over 1 MB,
+-f, a cut transfer leaving nothing. CI installs lrzsz for it. Device:
+the four sources compiled with -c for the P4 at -Og, -Os and -O2, -Wall
+-Wextra -Werror, against ESP-IDF 6.1.1's headers and its riscv32-esp-elf
+15.2.0; not linked into a firmware here.
+
 ## The `umode` branch
 
 Work toward running an app's ELF in RISC-V user mode, so that what the

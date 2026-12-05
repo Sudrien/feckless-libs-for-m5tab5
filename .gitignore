@@ -17,3 +17,6 @@ components/feckless_mail/test/smtptest
 components/feckless_network_handler/test/redirecttest
 # u-feckless-0057
 components/feckless_graphics_handler/test/blittest
+# 9030
+components/feckless_console/test/pathtest
+components/feckless_console/test/rx_host
