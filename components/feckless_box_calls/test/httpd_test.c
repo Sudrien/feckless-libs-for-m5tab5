@@ -19,6 +19,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
+
+#include "maplow.h"
 #include <sys/socket.h>
 #include <time.h>
 #include <unistd.h>
@@ -354,7 +356,7 @@ int main(void)
     pthread_mutexattr_settype(&at, PTHREAD_MUTEX_RECURSIVE);
     pthread_mutex_init(&s_app, &at);
 
-    mem = mmap(NULL, MEM, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_32BIT, -1, 0);
+    mem = map_low(MEM);
     if (mem == MAP_FAILED) { printf("no memory below 4 GB\n"); return 1; }
     feckless_box_init(&box, (uintptr_t)mem, MEM, 4096);
     calls_tab = feckless_box_calls_v1(&ncalls);

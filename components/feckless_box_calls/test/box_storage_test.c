@@ -15,6 +15,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
+
+#include "maplow.h"
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -406,7 +408,7 @@ static void test_writer(void)
     /* success leaves errno as it was, and a tp outside the box is not written */
     *eno = 1234;
     CHECK(call("stat", P(exp), P(st), 0, 0) == 0 && *eno == 1234);
-    int *outside = mmap(NULL, 4096, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_32BIT, -1, 0);
+    int *outside = map_low(4096);
     CHECK(outside != MAP_FAILED);
     if (outside != MAP_FAILED) {
         *outside = 77;
@@ -680,7 +682,7 @@ static void test_end(void)
 
 int main(void)
 {
-    mem = mmap(NULL, MEM, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_32BIT, -1, 0);
+    mem = map_low(MEM);
     if (mem == MAP_FAILED) { printf("no memory below 4 GB\n"); return 1; }
     feckless_box_init(&box, (uintptr_t)mem, MEM, 4096);
     calls_tab = feckless_box_calls_v1(&ncalls);

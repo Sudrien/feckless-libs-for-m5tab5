@@ -12,6 +12,8 @@
 #include <stdio.h>
 #include <string.h>
 #include <sys/mman.h>
+
+#include "maplow.h"
 #include <sys/time.h>
 
 #include "kbd.h"
@@ -2148,7 +2150,7 @@ static void test_wifi(void)
 
 int main(int argc, char **argv)
 {
-    mem = mmap(NULL, MEM, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_32BIT, -1, 0);
+    mem = map_low(MEM);
     if (mem == MAP_FAILED) { printf("no memory below 4 GB\n"); return 1; }
     feckless_box_init(&box, (uintptr_t)mem, MEM, 4096);
     calls_tab = feckless_box_calls_v1(&ncalls);
