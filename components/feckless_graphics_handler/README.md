@@ -88,7 +88,9 @@ goes with any redistribution of firmware built with it. So does
 `fonts/ark12/LICENSE-OFL-galmuri`: the table's Hangul is Galmuri11 by
 Lee Minseo (https://github.com/quiple/galmuri), OFL-1.1 too. Arabixel Basic's
 table is CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/; `fonts/arabixel/LICENSE.txt`) and
-keeps its credit and change note. Everything else here, the Arabic
+keeps its credit and change note. The card's files are Fusion Pixel
+(9032): its licence and Ark Pixel's, Cubic 11's and Galmuri's are in
+`fonts/fusion/` and `fonts/psf/`, and travel with the files. Everything else here, the Arabic
 shaping code in `fonts/arabixel` included, is MIT.
 
 ## The fonts
@@ -99,7 +101,14 @@ Hangul from its pinned release (`GALMURI_VERSION`, by sha256), into
 `fonts/ark12/`; `tools/gen_arabixel.py` turns `Arabixel_Basic.ttf` into
 `fonts/arabixel/arabixel_tab.c`. Each script says why it exists.
 
-`tools/gen_psfu.py` turns those two tables into PSF2 files for the SD card
+`tools/gen_fusion.py` (9032) rasterises Fusion Pixel Font 12px Monospaced,
+a pinned release, whole, into `fonts/psf/fusion12-half.psfu` and
+`fusion12-full.psfu`: Ark Pixel with Cubic 11 and Galmuri filling what
+Ark lacks, 36,253 glyphs. These replace the card's ark12 and Galmuri
+files. Each glyph keeps its monospaced cell; Fusion's proportional
+metrics are not used yet. Needs fontTools and brotli.
+
+`tools/gen_psfu.py` turns those two tables, and the two Fusion files, into PSF2 files for the SD card
 (`fonts/psf/`, whose README lists them), the small built-in table
 `fonts/ark12_min/` and `include/gfx_fontfiles.h` (9025).
 
@@ -112,7 +121,8 @@ make -C test
 `texttest` is the real `src/gfx.c` text path on the host, against
 `shim.h`'s stand-in for ESP-IDF; the other three are header-only.
 `fonttest` builds it with `CONFIG_FECKLESS_GFX_FONT_FILES` and checks
-every glyph `fonts/psf` gives back against the full built-in tables.
+every glyph `fonts/psf` gives back against the full built-in tables
+(Fusion's own Hangul Compatibility Jamo excepted).
 
 ## Licence
 

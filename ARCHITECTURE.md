@@ -5992,3 +5992,38 @@ adapter is up is the test; the log line is `mDNS now answers on ecm`). The
 responder's multicast still has to leave the cable, which on Wi-Fi it did
 ("ping did work"); the cable is a plain switched path, so there is no C6
 multicast filter in the way there.
+
+### 9032 -- the card's fonts are Fusion Pixel
+
+Ark Pixel's 12px set stops at about 20,000 ideographs and has no Hangul
+syllables; Galmuri11 filled the Hangul, and the rest drew as notdef --
+Defeatist's Japanese text had six such kanji (処 変 挿 換 碌 違).
+Fusion Pixel Font (TakWolf, who draws Ark) is Ark Pixel first, then
+Cubic 11 and Galmuri, on the same 12px grid, all OFL-1.1.
+
+`tools/gen_fusion.py` takes release 2026.08.11's 12px monospaced
+"latin" variant whole -- every codepoint but the Private Use Area,
+whose Ark icons would shadow U+E000 -- and writes
+`fonts/psf/fusion12-half.psfu` (1,078 glyphs) and `fusion12-full.psfu`
+(35,175). They replace `ark12-half`, `ark12-full` and `galmuri11-full`;
+`gen_psfu.py` lists them first, so the card has five files, not six,
+and `gfx_font_licences` names Fusion's, Ark's and Cubic 11's licences
+beside the old ones. The source is the release's WOFF2 (via a pinned
+npm package; GitHub's release assets are the same font, and `--src`
+takes them): outlines of squares on a 100-unit grid, sampled at pixel
+centres with the nonzero rule. It is exact: every one of the 32,245
+codepoints the old files had is in the new ones, and 32,163 are the
+same rows; the 82 that differ are the Hangul Compatibility Jamo, which
+Fusion draws from Ark and the old file from Galmuri.
+
+**Metrics are put off.** Every glyph keeps its monospaced cell, 6 or 12
+columns plus gfx.c's one, as ark12's did; no proportional advances, no
+baseline changes. The regional variants (zh_hans, zh_hant, ja, ko) are
+`--variant`; one is on the card at a time. `ark12_min` and the full
+built-in `fonts/ark12` (without the option) are unchanged: still Ark.
+
+*Checked:* `make -C test all` on the host -- fonttest (19 checks: every
+ark12 glyph from the files, jamo excepted; a damaged Fusion halfwidth
+and a missing arabixel each reported, the rest drawing), texttest
+424,048, bidiline, logcut, brightness, blit. *Not checked:* the board,
+or an app downloading the new files.

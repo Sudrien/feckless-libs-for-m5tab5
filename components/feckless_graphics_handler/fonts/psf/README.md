@@ -8,9 +8,8 @@ them with their sizes and sha256s.
 
 | File | What | Cell | Glyphs | Licence |
 |---|---|---|---|---|
-| `ark12-half.psfu` | Ark Pixel 12px | 6x12 | 768 | OFL-1.1, `LICENSE-OFL` |
-| `ark12-full.psfu` | Ark Pixel 12px | 12x12 | 20,211 | OFL-1.1, `LICENSE-OFL` |
-| `galmuri11-full.psfu` | Galmuri11's Hangul | 12x12 | 11,266 | OFL-1.1, `LICENSE-OFL-galmuri` |
+| `fusion12-half.psfu` | Fusion Pixel 12px Monospaced | 6x12 | 1,078 | OFL-1.1, `LICENSE-OFL-fusion` |
+| `fusion12-full.psfu` | Fusion Pixel 12px Monospaced | 12x12 | 35,175 | OFL-1.1, `LICENSE-OFL-fusion` |
 | `supplement-half.psfu` | drawn here: `tools/ipa12.py`'s IPA | 6x12 | 88 | OFL-1.1, `LICENSE-OFL` |
 | `supplement-full.psfu` | drawn here: U+E000, three halves | 12x12 | 1 | OFL-1.1, `LICENSE-OFL` |
 | `arabixel.psfu` | Arabixel Basic | 12x12 | 226 | CC BY 4.0, `LICENSE-CC-BY` |
@@ -21,7 +20,12 @@ The supplement is this project's drawing but made from Ark's glyphs and
 strokes (turned, mirrored, copied), so it is a Modified Version of Ark,
 and OFL like it.
 
-**Generated, not edited.** `tools/gen_psfu.py` writes all of this from
+Fusion Pixel is Ark Pixel first, then Cubic 11 and Galmuri; their
+licences (`LICENSE-OFL-ark`, `LICENSE-OFL-cubic11`, `LICENSE-OFL-galmuri`)
+travel with it.
+
+**Generated, not edited.** `tools/gen_fusion.py` writes the two Fusion
+files from the pinned release. `tools/gen_psfu.py` writes the rest from
 the committed tables (`fonts/ark12/ark12.c`, `fonts/arabixel/arabixel_tab.c`),
 and `../ark12_min/` and `../../include/gfx_fontfiles.h` with it. Run it
 after `gen_ark12.py` or `gen_arabixel.py`. `SHA256SUMS` is for
