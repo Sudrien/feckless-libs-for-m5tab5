@@ -261,16 +261,6 @@ static float _volume_db_i16_2_f(int16_t volume_db)
     return (float)(volume_db) / 256.0f;
 }
 
-static int16_t _volume_db_f_2_i16(float volume_db_f)
-{
-    if (volume_db_f > VOLUME_DB_MAX) {
-        volume_db_f = VOLUME_DB_MAX;
-    } else if (volume_db_f < VOLUME_DB_MIN) {
-        volume_db_f = VOLUME_DB_MIN;
-    }
-    return (int16_t)(volume_db_f * 256);
-}
-
 // --------------------------- Buffer Management --------------------------------
 static size_t _ring_buffer_get_len(RingbufHandle_t ringbuf_hdl)
 {
@@ -2687,16 +2677,21 @@ esp_err_t uac_host_device_set_volume(uac_host_device_handle_t uac_dev_handle, ui
     UAC_GOTO_ON_FALSE((UAC_INTERFACE_STATE_ACTIVE == iface->state || UAC_INTERFACE_STATE_READY == iface->state),
                       ESP_ERR_INVALID_STATE, "device not ready or active");
 
-    // Vendored change (feckless): a device that reports a resolution of 0
-    // (or a negative one) would divide by zero below and send NaN cast to
-    // int16_t. Treat it as the finest step instead.
-    const int16_t res_db = (iface->vol_res_db > 0) ? iface->vol_res_db : 1;
-    // Calculate target volume in float to avoid the int16_t calculation overflow
-    float volume_db_f = _volume_db_i16_2_f(iface->vol_min_db) + (_volume_db_i16_2_f(iface->vol_max_db) - _volume_db_i16_2_f(iface->vol_min_db)) * (float)volume / 100.0f;
-    // Round to the nearest float value based the vol_res_db
-    volume_db_f = roundf(volume_db_f / _volume_db_i16_2_f(res_db)) * _volume_db_i16_2_f(res_db);
-    // Convert back to 16-bit value
-    const int16_t volume_db = _volume_db_f_2_i16(volume_db_f);
+    // Vendored change (feckless): steps are counted from the device's
+    // minimum and the result is held inside [min, max]. As released the
+    // value was rounded to a multiple of the resolution counted from 0 dB,
+    // which can land outside the range: the C-Media 0D8C:000C reports
+    // min -28.375, max -0.0625, res 0.1875, so 100% became 0x0000 -- above
+    // its max -- and the device read back -31.8 dB. A resolution of 0 (or
+    // below) is taken as the finest step rather than divided by.
+    const int32_t vmin = iface->vol_min_db;
+    const int32_t vmax = (iface->vol_max_db > iface->vol_min_db) ? iface->vol_max_db : iface->vol_min_db;
+    const int32_t vres = (iface->vol_res_db > 0) ? iface->vol_res_db : 1;
+    const int32_t steps_max = (vmax - vmin) / vres;
+    int32_t steps = (int32_t)lroundf((float)(vmax - vmin) * (float)volume / 100.0f / (float)vres);
+    if (steps > steps_max) steps = steps_max;
+    if (steps < 0) steps = 0;
+    const int16_t volume_db = (int16_t)(vmin + steps * vres);
 
     UAC_GOTO_ON_ERROR(uac_cs_request_set_volume(iface, volume_db), "Unable to set volume");
     // Backup the volume value for the get volume function
