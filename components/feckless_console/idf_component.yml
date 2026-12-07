@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-version: "0.13.5"
+version: "0.13.6"
 description: >-
   Line commands on the Tab5's USB-C port -- volumes, listing, SHA-256,
   rm, mkdir -- and files to the microSD card or a USB drive by YMODEM and
