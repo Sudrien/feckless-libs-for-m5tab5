@@ -514,6 +514,15 @@ esp_err_t uac_host_device_set_volume_db(uac_host_device_handle_t uac_dev_handle,
  */
 esp_err_t uac_host_device_get_volume_db(uac_host_device_handle_t uac_dev_handle, int16_t *volume_db);
 
+/**
+ * @brief Get the volume range the device reported when it was opened
+ *        (vendored addition). Units of 1/256 dB, unvalidated.
+ *
+ * @return ESP_OK, ESP_ERR_INVALID_ARG, or ESP_ERR_NOT_SUPPORTED
+ */
+esp_err_t uac_host_device_get_volume_range(uac_host_device_handle_t uac_dev_handle,
+                                           int16_t *min_db, int16_t *max_db, int16_t *res_db);
+
 #ifdef __cplusplus
 }
 #endif //__cplusplus

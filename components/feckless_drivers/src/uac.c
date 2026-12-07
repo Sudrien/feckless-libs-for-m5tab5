@@ -559,12 +559,47 @@ static void apply_volume(void)
     int16_t lo = 0, hi = 0;
     if (s_dev && !s_vol_probed) {
         s_vol_probed = true;
+
+        /*
+         * The mute control is never touched anywhere else (mute is soft
+         * gain), so whatever state the device powered up in or was left
+         * in by its last host stood. Cleared once per attach; a device
+         * without one answers ESP_ERR_NOT_SUPPORTED, which is fine.
+         */
+        esp_err_t m = uac_host_device_set_mute(s_dev, false);
+        if (m != ESP_OK && m != ESP_ERR_NOT_SUPPORTED) {
+            ESP_LOGW(TAG, "unmute: %s", esp_err_to_name(m));
+        }
+
+        int16_t rmin = 0, rmax = 0, rres = 0;
+        if (uac_host_device_get_volume_range(s_dev, &rmin, &rmax, &rres) == ESP_OK) {
+            ESP_LOGI(TAG, "device volume range: min %.2f (0x%04X), max %.2f (0x%04X), "
+                          "res %.4f (0x%04X) dB",
+                     rmin / 256.0, (uint16_t)rmin, rmax / 256.0, (uint16_t)rmax,
+                     rres / 256.0, (uint16_t)rres);
+        }
+
         if (uac_host_device_set_volume(s_dev, 0) == ESP_OK &&
             uac_host_device_get_volume_db(s_dev, &lo) == ESP_OK &&
             uac_host_device_set_volume(s_dev, 100) == ESP_OK &&
-            uac_host_device_get_volume_db(s_dev, &hi) == ESP_OK &&
-            (hi - lo) / 256 < UAC_VOL_MIN_SPAN_DB) {
-            s_vol_narrow = true;     /* left at the top, where it now is */
+            uac_host_device_get_volume_db(s_dev, &hi) == ESP_OK) {
+            if (hi < lo) {
+                /*
+                 * "100%" read back quieter than "0%": the range the
+                 * device reported is not the one it obeys (the C-Media
+                 * 0D8C:000C headset: -28.0 at 0%, -31.8 at 100%, and
+                 * no sound). Its top is not its top, so leave it at the
+                 * louder of the two ends we know and use soft gain.
+                 */
+                ESP_LOGW(TAG, "device volume reads %.1f dB at 0%% but %.1f at 100%%; "
+                              "its range is not to be trusted",
+                         lo / 256.0, hi / 256.0);
+                uac_host_device_set_volume(s_dev, 0);
+                const int16_t t = lo; lo = hi; hi = t;
+                s_vol_narrow = true;
+            } else if ((hi - lo) / 256 < UAC_VOL_MIN_SPAN_DB) {
+                s_vol_narrow = true;     /* left at the top, where it now is */
+            }
         }
     }
     if (s_dev && !s_vol_narrow) ret = uac_host_device_set_volume(s_dev, want);
@@ -573,7 +608,7 @@ static void apply_volume(void)
     if (s_vol_narrow) {
         s_hw_volume = false;
         ESP_LOGI(TAG, "device volume spans only %d dB (%.1f to %.1f); "
-                      "held at its top, gain applied in software",
+                      "held at its loudest, gain applied in software",
                  (hi - lo) / 256, lo / 256.0, hi / 256.0);
         return;
     }

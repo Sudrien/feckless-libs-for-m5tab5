@@ -2687,10 +2687,14 @@ esp_err_t uac_host_device_set_volume(uac_host_device_handle_t uac_dev_handle, ui
     UAC_GOTO_ON_FALSE((UAC_INTERFACE_STATE_ACTIVE == iface->state || UAC_INTERFACE_STATE_READY == iface->state),
                       ESP_ERR_INVALID_STATE, "device not ready or active");
 
+    // Vendored change (feckless): a device that reports a resolution of 0
+    // (or a negative one) would divide by zero below and send NaN cast to
+    // int16_t. Treat it as the finest step instead.
+    const int16_t res_db = (iface->vol_res_db > 0) ? iface->vol_res_db : 1;
     // Calculate target volume in float to avoid the int16_t calculation overflow
     float volume_db_f = _volume_db_i16_2_f(iface->vol_min_db) + (_volume_db_i16_2_f(iface->vol_max_db) - _volume_db_i16_2_f(iface->vol_min_db)) * (float)volume / 100.0f;
     // Round to the nearest float value based the vol_res_db
-    volume_db_f = roundf(volume_db_f / _volume_db_i16_2_f(iface->vol_res_db)) * _volume_db_i16_2_f(iface->vol_res_db);
+    volume_db_f = roundf(volume_db_f / _volume_db_i16_2_f(res_db)) * _volume_db_i16_2_f(res_db);
     // Convert back to 16-bit value
     const int16_t volume_db = _volume_db_f_2_i16(volume_db_f);
 
@@ -2760,6 +2764,21 @@ esp_err_t uac_host_device_set_volume_db(uac_host_device_handle_t uac_dev_handle,
 fail:
     uac_host_interface_unlock(iface);
     return ret;
+}
+
+// Vendored change (feckless): the range read at open, for the caller to log
+// and sanity-check. Values in 1/256 dB, exactly as the device reported them.
+esp_err_t uac_host_device_get_volume_range(uac_host_device_handle_t uac_dev_handle,
+                                           int16_t *min_db, int16_t *max_db, int16_t *res_db)
+{
+    uac_iface_t *iface = get_iface_by_handle(uac_dev_handle);
+    UAC_RETURN_ON_INVALID_ARG(iface);
+    UAC_RETURN_ON_FALSE(iface->iface_alt[iface->cur_alt].feature_unit && iface->iface_alt[iface->cur_alt].vol_ch_map,
+                        ESP_ERR_NOT_SUPPORTED, "volume control not supported");
+    if (min_db) *min_db = iface->vol_min_db;
+    if (max_db) *max_db = iface->vol_max_db;
+    if (res_db) *res_db = iface->vol_res_db;
+    return ESP_OK;
 }
 
 esp_err_t uac_host_device_get_volume_db(uac_host_device_handle_t uac_dev_handle, int16_t *volume_db)
