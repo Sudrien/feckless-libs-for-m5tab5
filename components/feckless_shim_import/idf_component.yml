@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-version: "0.13.4"
+version: "0.13.5"
 description: >-
   Import of saved Wi-Fi networks from an alternate launcher
   (bmorcelli/Launcher, "M5Launcher") that shares the board: on the shim
