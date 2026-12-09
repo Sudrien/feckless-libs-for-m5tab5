@@ -2008,6 +2008,19 @@ static void test_wifi(void)
     CHECK(call("wifi_join", P(put_str("cafe")), 0, 15000, 0, 0, 0, 0, 0) == ESP_OK);
     CHECK(fake_join_secret_null && fake_join_timeout == 15000);
     CHECK(call("wifi_join", P(put_str("an ssid much longer than thirty-two")), 0, 1, 0, 0, 0, 0, 0) == ESP_ERR_INVALID_ARG);
+    /* the limits are the lengths, not the buffers: a 32-byte SSID and a
+     * 64-hex-digit PSK (the key wifi_psk() derives, as joined and saved)
+     * pass; one byte more is refused */
+    {
+#define SSID32 "abcdefghijklmnopqrstuvwxyz012345"
+#define HEX64 "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+        CHECK(call("wifi_join", P(put_str(SSID32)), P(put_str(HEX64)), 1000, 0, 0, 0, 0, 0) == ESP_OK);
+        CHECK(!strcmp(fake_join_ssid, SSID32) && !strcmp(fake_join_secret, HEX64));
+        CHECK(call("wifi_join", P(put_str("home")), P(put_str(HEX64 "0")), 1000, 0, 0, 0, 0, 0) == ESP_ERR_INVALID_ARG);
+        CHECK(call("wifi_join", P(put_str(SSID32 "6")), P(put_str("hunter22")), 1000, 0, 0, 0, 0, 0) == ESP_ERR_INVALID_ARG);
+        CHECK(call("wifistore_save", P(put_str(SSID32)), P(put_str(HEX64)), 1, 0, 0, 0, 0, 0) == ESP_OK);
+        CHECK(!strcmp(fake_saved_ssid, SSID32) && !strcmp(fake_saved_secret, HEX64));
+    }
 
     /* the PSK, the saved network, the MAC */
     uint8_t *key = bx(32);

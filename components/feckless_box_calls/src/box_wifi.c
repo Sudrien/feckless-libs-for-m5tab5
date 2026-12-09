@@ -304,8 +304,8 @@ H(c_wifi_scan_list)
 /* (ssid, secret, timeout_ms) */
 H(c_wifi_join)
 {
-    const char *s = str(w, a[0], SSID_MAX);
-    const char *p = a[1] ? str(w, a[1], SECRET_MAX) : NULL;
+    const char *s = str(w, a[0], SSID_MAX + 1);
+    const char *p = a[1] ? str(w, a[1], SECRET_MAX + 1) : NULL;
     if (!s || (a[1] && !p)) {
         *ret = (uint32_t)ESP_ERR_INVALID_ARG;
         return true;
@@ -323,8 +323,8 @@ H(c_wifi_join)
 H(c_wifi_psk)
 {
     *ret = (uint32_t)ESP_ERR_INVALID_ARG;
-    const char *s = str(w, a[0], SSID_MAX);
-    const char *p = str(w, a[1], SECRET_MAX);
+    const char *s = str(w, a[0], SSID_MAX + 1);
+    const char *p = str(w, a[1], SECRET_MAX + 1);
     if (!s || !p || !ok_ptr(w, a[2], 32)) return true;
     char ssid[SSID_MAX + 1], pass[SECRET_MAX + 1];
     uint8_t key[32];
@@ -341,8 +341,8 @@ H(c_wifi_psk)
 H(c_wifistore_save)
 {
     *ret = (uint32_t)ESP_ERR_INVALID_ARG;
-    const char *s = str(w, a[0], SSID_MAX);
-    const char *p = str(w, a[1], SECRET_MAX);
+    const char *s = str(w, a[0], SSID_MAX + 1);
+    const char *p = str(w, a[1], SECRET_MAX + 1);
     if (!s || !p) return true;
     char ssid[SSID_MAX + 1], secret[SECRET_MAX + 1];
     strlcpy(ssid, s, sizeof ssid);
@@ -359,8 +359,8 @@ H(c_wifistore_save)
 /* (ssid, pass or 0) */
 H(c_wifi_ap_begin_secure)
 {
-    const char *s = str(w, a[0], SSID_MAX);
-    const char *p = a[1] ? str(w, a[1], AP_PASS_MAX) : NULL;
+    const char *s = str(w, a[0], SSID_MAX + 1);
+    const char *p = a[1] ? str(w, a[1], AP_PASS_MAX + 1) : NULL;
     if (!s || (a[1] && !p)) {
         *ret = (uint32_t)ESP_ERR_INVALID_ARG;
         return true;
@@ -376,7 +376,7 @@ H(c_wifi_ap_begin_secure)
 /* (ssid) */
 H(c_wifi_ap_begin)
 {
-    const char *s = str(w, a[0], SSID_MAX);
+    const char *s = str(w, a[0], SSID_MAX + 1);
     if (!s) {
         *ret = (uint32_t)ESP_ERR_INVALID_ARG;
         return true;
