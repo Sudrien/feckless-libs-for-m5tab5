@@ -1,4 +1,4 @@
-version: "0.13.6"
+version: "0.13.7"
 description: >-
   The M5Stack Tab5's panel (ST7121, ST7123 or ILI9881C) and backlight, and gfx: a rotating
   RGB565 framebuffer with a DMA2D blit, Ark Pixel 12px text with
