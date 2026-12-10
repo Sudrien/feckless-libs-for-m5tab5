@@ -6027,3 +6027,38 @@ ark12 glyph from the files, jamo excepted; a damaged Fusion halfwidth
 and a missing arabixel each reported, the rest drawing), texttest
 424,048, bidiline, logcut, brightness, blit. *Not checked:* the board,
 or an app downloading the new files.
+
+### 9033 -- all three Tab5 panels: ST7121, ST7123 and ILI9881C
+
+`lcd_init()` asks the touch controller which panel is fitted, as esp-bsp's
+`m5stack_tab5` (`bsp_get_board_version()`) and M5GFX do: firmware
+version 1 at 0x55 is an ST7121, 3 an ST7123, and a GT911 at 0x14 the
+first boards' ILI9881C. It polls for up to a second, since the touch
+engine is slow out of reset; an ST part with another version is taken
+for an ST7123 (espp's rule), and no answer at all, or no I2C bus, for
+the ST7121, as before. The bus is found by port (0, tab5io's) with
+`i2c_master_get_bus_handle()`, so `lcd_init()`'s signature and the box
+call are unchanged. `lcd_controller()` and `lcd_controller_name()` say
+which it found.
+
+The ST7121 keeps its settings exactly (770 Mbps, 80 MHz, hfp 155, the
+driver's own init). The ILI9881C and ST7123 take esp-bsp 1.3.4's lane
+rate (1000 Mbps), porches and init tables -- `src/ili9881c_init.h` and
+`src/st7123_init.h`, its `priv_include/disp_init_data.h` and
+`disp_init_data_1.h` unchanged, Apache-2.0 -- through Espressif's
+`esp_lcd_ili9881c` and `esp_lcd_st7123`. The ST7123's 70 MHz is asked
+for as the 80 MHz the divider makes of it, hfp 155 keeping its 57.8 Hz,
+as the ST7121's was (IDF would do the same, with a warning).
+
+Touch needed nothing: `touch_init()` already finds the GT911 or the
+ST712x controller, and drives the ST7121's with the ST7123 driver, as
+esp-bsp does.
+
+`esp_lcd_st7123` is required as `"*"`, as esp-bsp requires it; pin it
+once the registry is reachable.
+
+*Checked:* lcd.c compiled `-fsyntax-only` against stub headers;
+graphics_handler host tests. *Not built* with ESP-IDF (none here, and
+the registry is not reachable). *Not run* on any board: the ST7121 path
+is the same code with the same numbers; the ST7123 and ILI9881C paths
+have never been on a panel.

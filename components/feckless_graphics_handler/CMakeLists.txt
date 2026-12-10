@@ -37,7 +37,9 @@ idf_component_register(
                   esp_timer   # u-feckless-0032: the blit stats
                   esp_rom     # u-feckless-0033: the blit gap
                   esp_driver_ppa   # u-feckless-0057: the turn, in hardware
-             esp_lcd_st7121
+             esp_lcd_st7121 esp_lcd_ili9881c esp_lcd_st7123
+             esp_driver_i2c   # which panel: the touch controller's version
+             freertos
 )
 
 file(STRINGS "${CMAKE_CURRENT_LIST_DIR}/idf_component.yml" _gfx_v REGEX "^version:")

@@ -4,7 +4,9 @@
  * Two Tab5 revisions exist and they carry different touch controllers:
  *
  *   rev 1: ILI9881C panel + GT911 touch, at the GT911 backup address
- *   rev 2: ST7121/ST7123 panel + ST7123 touch, at 0x55
+ *   rev 2: ST7121 or ST7123 panel + ST712x touch, at 0x55 -- the same
+ *          driver for both (esp-bsp's m5stack_tab5 does the same);
+ *          lcd_init() tells the two panels apart by its firmware version
  *
  * The controller is not named after the panel and the pairing is not
  * guessable from either name, so it is probed rather than assumed --

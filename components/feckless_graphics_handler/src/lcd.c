@@ -18,14 +18,39 @@
 #include "esp_lcd_mipi_dsi.h"
 #include "esp_lcd_panel_io.h"
 #include "esp_lcd_panel_ops.h"
+#include "driver/i2c_master.h"
+#include "esp_lcd_ili9881c.h"
 #include "esp_lcd_st7121.h"
+#include "esp_lcd_st7123.h"
 #include "esp_ldo_regulator.h"
 #include "esp_log.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include "hal/axi_icm_ll.h"
+
+/* esp-bsp's m5stack_tab5 init tables, Apache-2.0 (their headers say so):
+ * priv_include/disp_init_data.h and disp_init_data_1.h, unchanged. */
+#include "ili9881c_init.h"
+#include "st7123_init.h"
 
 static const char *TAG = "tab5_lcd";
 
-/* ---- Display: ST7121 MIPI-DSI, portrait native ---- */
+/*
+ * ---- Display: three panels, portrait native ----
+ *
+ * The Tab5 has shipped with three, and nothing on the DSI side tells
+ * them apart (lcd_controller_t). Which one is fitted is read from the
+ * touch controller on the internal I2C bus, as esp-bsp's m5stack_tab5
+ * and M5GFX do: detect() below.
+ *
+ * The ST7121 settings are this file's own, from the player, and every
+ * comment below about clocks and porches is about it. The ILI9881C and
+ * ST7123 take esp-bsp's m5stack_tab5 timing, lane rate and init table
+ * (src/bsp_display.c, 1.3.4), but for one thing: the ST7123's 70 MHz is
+ * asked for as the 80 MHz the divider makes of it, with the porch
+ * stretched to keep its refresh, as the ST7121's is (see "What the clock
+ * really is"). IDF does the same itself, with a warning.
+ */
 /* LCD_H_RES, LCD_V_RES: lcd.h */
 #define LCD_BITS_PER_PIXEL      (16)
 #define DSI_DATA_LANES          (2)
@@ -144,6 +169,97 @@ static const char *TAG = "tab5_lcd";
 #define DPI_COLOR_FORMAT        (LCD_COLOR_FMT_RGB565)
 
 static esp_lcd_panel_handle_t s_panel;
+static lcd_controller_t       s_ctrl = LCD_CTRL_UNKNOWN;
+
+/* What each panel is driven at. */
+typedef struct {
+    const char *name;
+    uint32_t lane_mbps;
+    uint32_t dpi_mhz;
+    uint16_t hpw, hbp, hfp, vpw, vbp, vfp;
+} panel_timing_t;
+
+static const panel_timing_t TIMING[] = {
+    [LCD_CTRL_ST7121]  = { "ST7121",  DSI_LANE_RATE_MBPS, DPI_CLOCK_MHZ,
+                           2, 40, DPI_HFP, 20, 24, 200 },
+    /* esp-bsp: BSP_LCD_MIPI_DSI_LANE_BITRATE_MBPS 1000; 60 MHz, which
+     * 240 MHz divides exactly. */
+    [LCD_CTRL_ILI9881C] = { "ILI9881C", 1000, 60, 40, 140, 40, 4, 20, 20 },
+    /* esp-bsp: 1000 Mbps; 70 MHz, hfp 40 -> 80 MHz and
+     *   (720+2+40+40) x (1280+2+8+220) = 802 x 1510 at 70 MHz = 57.8 Hz
+     *   80 MHz / (57.8 Hz x 1510) = 917 -> hfp 917 - 762 = 155
+     * the ST7121's hfp too. 640 Mbps needed at 80 MHz; 1000 is over. */
+    [LCD_CTRL_ST7123]  = { "ST7123",  1000, 80, 2, 40, 155, 2, 8, 220 },
+};
+
+/*
+ * Which panel, from the touch controller beside it:
+ *
+ *   0x55 answers, firmware version (register 0x0000) 1  ST7121
+ *   0x55 answers, firmware version 3                    ST7123
+ *   GT911 at 0x14 (its backup address) answers          ILI9881C
+ *
+ * esp-bsp's bsp_get_board_version() and M5GFX's rule. The touch engine
+ * takes a while out of reset (esp-bsp waits 500 ms before asking), so
+ * this asks for up to TOUCH_WAIT_MS rather than once. An ST part that
+ * answers with another version is taken for an ST7123, as espp's BSP
+ * does: the more common one.
+ *
+ * The bus is the application's -- tab5io's, I2C port 0 -- found by
+ * port so lcd_init() keeps its signature (and the box ABI its call).
+ * With no bus, or nothing answering, the ST7121, as before.
+ */
+#define LCD_I2C_PORT        (0)
+#define ST_TOUCH_ADDR       (0x55)
+#define GT911_ADDR          (0x14)
+#define TOUCH_WAIT_MS       (1000)
+
+static lcd_controller_t detect(void)
+{
+    i2c_master_bus_handle_t bus = NULL;
+    if (i2c_master_get_bus_handle(LCD_I2C_PORT, &bus) != ESP_OK || !bus) {
+        ESP_LOGW(TAG, "no I2C bus %d: taking the panel for an ST7121", LCD_I2C_PORT);
+        return LCD_CTRL_ST7121;
+    }
+    i2c_master_dev_handle_t dev = NULL;
+    const i2c_device_config_t dc = {
+        .dev_addr_length = I2C_ADDR_BIT_LEN_7,
+        .device_address = ST_TOUCH_ADDR,
+        .scl_speed_hz = 100000,
+    };
+    bool st_seen = false;
+    int last = -1;
+    lcd_controller_t found = LCD_CTRL_UNKNOWN;
+    for (int t = 0; t < TOUCH_WAIT_MS / 20 && found == LCD_CTRL_UNKNOWN; t++) {
+        if (i2c_master_probe(bus, ST_TOUCH_ADDR, 20) == ESP_OK) {
+            st_seen = true;
+            if (!dev && i2c_master_bus_add_device(bus, &dc, &dev) != ESP_OK) dev = NULL;
+            const uint8_t reg[2] = { 0x00, 0x00 };
+            uint8_t ver = 0;
+            if (dev && i2c_master_transmit_receive(dev, reg, sizeof(reg), &ver, 1, 50) == ESP_OK) {
+                last = ver;
+                if (ver == 1) found = LCD_CTRL_ST7121;
+                else if (ver == 3) found = LCD_CTRL_ST7123;
+            }
+        } else if (i2c_master_probe(bus, GT911_ADDR, 20) == ESP_OK) {
+            found = LCD_CTRL_ILI9881C;
+        }
+        if (found == LCD_CTRL_UNKNOWN) vTaskDelay(pdMS_TO_TICKS(20));
+    }
+    if (dev) i2c_master_bus_rm_device(dev);
+    if (found == LCD_CTRL_UNKNOWN) {
+        if (st_seen) {
+            ESP_LOGW(TAG, "touch at 0x%02X, firmware %d: taking it for an ST7123", ST_TOUCH_ADDR, last);
+            found = LCD_CTRL_ST7123;
+        } else {
+            ESP_LOGW(TAG, "no touch controller answered: taking the panel for an ST7121");
+            found = LCD_CTRL_ST7121;
+        }
+    } else {
+        ESP_LOGI(TAG, "panel: %s (touch firmware %d)", TIMING[found].name, last);
+    }
+    return found;
+}
 
 static esp_err_t backlight_init(void)
 {
@@ -229,6 +345,9 @@ static esp_err_t panel_init(void)
     esp_lcd_dsi_bus_handle_t dsi = NULL;
     esp_lcd_panel_io_handle_t io = NULL;
 
+    s_ctrl = detect();
+    const panel_timing_t *tm = &TIMING[s_ctrl];
+
     const esp_ldo_channel_config_t ldo = {
         .chan_id = DSI_PHY_LDO_CHAN,
         .voltage_mv = DSI_PHY_LDO_VOLTAGE_MV,
@@ -239,7 +358,7 @@ static esp_err_t panel_init(void)
         .bus_id = 0,
         .num_data_lanes = DSI_DATA_LANES,
         .phy_clk_src = MIPI_DSI_PHY_CLK_SRC_DEFAULT,
-        .lane_bit_rate_mbps = DSI_LANE_RATE_MBPS,
+        .lane_bit_rate_mbps = tm->lane_mbps,
     };
     ESP_RETURN_ON_ERROR(esp_lcd_new_dsi_bus(&bus, &dsi), TAG, "dsi bus");
 
@@ -251,34 +370,57 @@ static esp_err_t panel_init(void)
     esp_lcd_dpi_panel_config_t dpi = {
         .virtual_channel = 0,
         .dpi_clk_src = MIPI_DSI_DPI_CLK_SRC_DEFAULT,
-        .dpi_clock_freq_mhz = DPI_CLOCK_MHZ,
+        .dpi_clock_freq_mhz = tm->dpi_mhz,
         .in_color_format = DPI_COLOR_FORMAT,
         .num_fbs = 1,
         .video_timing = {
             .h_size = LCD_H_RES, .v_size = LCD_V_RES,
-            .hsync_pulse_width = 2,  .hsync_back_porch = 40, .hsync_front_porch = DPI_HFP,
-            .vsync_pulse_width = 20, .vsync_back_porch = 24, .vsync_front_porch = 200,
+            .hsync_pulse_width = tm->hpw, .hsync_back_porch = tm->hbp, .hsync_front_porch = tm->hfp,
+            .vsync_pulse_width = tm->vpw, .vsync_back_porch = tm->vbp, .vsync_front_porch = tm->vfp,
         },
     };
 
-    st7121_vendor_config_t vendor = {
+    st7121_vendor_config_t v7121 = {
         .init_cmds = NULL, .init_cmds_size = 0,
         .mipi_config = { .dsi_bus = dsi, .dpi_config = &dpi },
     };
-    const esp_lcd_panel_dev_config_t pcfg = {
+    ili9881c_vendor_config_t v9881 = {
+        .init_cmds = disp_init_data_ili9881c,
+        .init_cmds_size = sizeof(disp_init_data_ili9881c) / sizeof(disp_init_data_ili9881c[0]),
+        .mipi_config = { .dsi_bus = dsi, .dpi_config = &dpi, .lane_num = DSI_DATA_LANES },
+    };
+    st7123_vendor_config_t v7123 = {
+        .init_cmds = disp_init_data_st7123,
+        .init_cmds_size = sizeof(disp_init_data_st7123) / sizeof(disp_init_data_st7123[0]),
+        .mipi_config = { .dsi_bus = dsi, .dpi_config = &dpi },
+    };
+    esp_lcd_panel_dev_config_t pcfg = {
         .reset_gpio_num = -1,           /* released via expander P4 */
         .rgb_ele_order = LCD_RGB_ELEMENT_ORDER_RGB,
         .data_endian = LCD_RGB_DATA_ENDIAN_LITTLE,
         .bits_per_pixel = LCD_BITS_PER_PIXEL,
-        .vendor_config = &vendor,
     };
-    ESP_RETURN_ON_ERROR(esp_lcd_new_panel_st7121(io, &pcfg, &s_panel), TAG, "st7121");
+    switch (s_ctrl) {
+    case LCD_CTRL_ILI9881C:
+        pcfg.vendor_config = &v9881;
+        ESP_RETURN_ON_ERROR(esp_lcd_new_panel_ili9881c(io, &pcfg, &s_panel), TAG, "ili9881c");
+        break;
+    case LCD_CTRL_ST7123:
+        pcfg.vendor_config = &v7123;
+        ESP_RETURN_ON_ERROR(esp_lcd_new_panel_st7123(io, &pcfg, &s_panel), TAG, "st7123");
+        break;
+    default:
+        pcfg.vendor_config = &v7121;
+        ESP_RETURN_ON_ERROR(esp_lcd_new_panel_st7121(io, &pcfg, &s_panel), TAG, "st7121");
+        break;
+    }
     ESP_RETURN_ON_ERROR(esp_lcd_dpi_panel_enable_dma2d(s_panel), TAG, "dma2d");
     dpi_axi_priority();
     ESP_RETURN_ON_ERROR(esp_lcd_panel_reset(s_panel), TAG, "reset");
     ESP_RETURN_ON_ERROR(esp_lcd_panel_init(s_panel), TAG, "init");
     ESP_RETURN_ON_ERROR(esp_lcd_panel_disp_on_off(s_panel, true), TAG, "disp on");
-    ESP_LOGI(TAG, "ST7121 initialised (%dx%d)", LCD_H_RES, LCD_V_RES);
+    ESP_LOGI(TAG, "%s initialised (%dx%d), %u MHz, %u Mbps a lane", tm->name, LCD_H_RES,
+             LCD_V_RES, (unsigned)tm->dpi_mhz, (unsigned)tm->lane_mbps);
     return ESP_OK;
 }
 
@@ -300,4 +442,14 @@ esp_err_t lcd_init(esp_lcd_panel_handle_t *out)
 esp_lcd_panel_handle_t lcd_panel(void)
 {
     return s_panel;
+}
+
+lcd_controller_t lcd_controller(void)
+{
+    return s_panel ? s_ctrl : LCD_CTRL_UNKNOWN;
+}
+
+const char *lcd_controller_name(void)
+{
+    return s_panel && s_ctrl != LCD_CTRL_UNKNOWN ? TIMING[s_ctrl].name : "none";
 }

@@ -10,7 +10,7 @@ came along unchanged.
 
 | Header | What it is |
 |---|---|
-| `lcd.h` | The ST7121 over MIPI-DSI (720 x 1280, RGB565) and the PWM backlight |
+| `lcd.h` | The panel over MIPI-DSI (720 x 1280, RGB565) -- ST7121, ST7123 or ILI9881C, found at start -- and the PWM backlight |
 | `gfx.h` | One framebuffer in PSRAM, blitted to the panel by DMA2D; rotation in quarter turns; rectangles, circles, polygons, digits; text in Ark Pixel 12px with CJK, Arabic shaping and right-to-left lines; a brightness filter applied at blit time |
 | `brightness.h` | A brightness setting mapped onto backlight duty plus that filter, so the low end does not fall off a cliff. Header-only |
 | `bidiline.h` | Right-to-left line order, brackets and mirroring. Header-only |
@@ -24,7 +24,12 @@ to 4 (9006-9008):
 
 ![Bold, italic, bold italic and heavy at scales 2, 3 and 4](bold.png)
 
-Rev 2 Tabs only: the rev 1 board's ILI9881C has never been brought up
+All three Tab5 panels: the ST7121, the ST7123 (boards from October
+2025) and the first boards' ILI9881C, told apart at start by the touch
+controller beside each, as esp-bsp's m5stack_tab5 and M5GFX do. The
+ST7121 runs this component's own settings; the other two take esp-bsp's
+timing and init tables (`src/ili9881c_init.h`, `src/st7123_init.h`,
+Apache-2.0, from its `priv_include/`). Only the ST7121 has been run
 here.
 
 ## Using it

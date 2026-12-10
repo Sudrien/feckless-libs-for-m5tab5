@@ -1,10 +1,11 @@
 /*
  * lcd.h -- the M5Stack Tab5's panel and its backlight.
  *
- * The rev 2 Tab5's ST7121 over MIPI-DSI, 720 x 1280 RGB565, portrait as
- * the glass is mounted; and the backlight's PWM on GPIO22. The rev 1
- * board's ILI9881C is not handled: the player this came from has only
- * ever run on rev 2 hardware.
+ * The Tab5's panel over MIPI-DSI, 720 x 1280 RGB565, portrait as the
+ * glass is mounted -- an ST7121, an ST7123 or the first boards' ILI9881C,
+ * told apart by the touch controller beside it (lcd_controller_t) -- and
+ * the backlight's PWM on GPIO22. The player this came from has only ever
+ * run on the ST7121; the other two follow esp-bsp's m5stack_tab5.
  *
  * WHAT MUST HAPPEN FIRST
  *
@@ -13,7 +14,9 @@
  * application releases it (the player's io_expanders_init() writes
  * 0x76 to that expander's output register) and waits ~100 ms before
  * calling this. Without that the panel stays in reset and every DSI
- * command goes unanswered.
+ * command goes unanswered. The same write releases TP_RST, and the
+ * internal I2C bus (port 0) must exist: lcd_init() asks the touch
+ * controller which panel this is, for up to a second.
  *
  * WHAT THE APPLICATION PROBABLY ALSO WANTS
  *
@@ -58,6 +61,20 @@ esp_err_t lcd_init(esp_lcd_panel_handle_t *out);
 
 /* The same handle, for anything that needs it after init. NULL before. */
 esp_lcd_panel_handle_t lcd_panel(void);
+
+/* Which panel lcd_init() found. Touch follows the same pairing:
+ * touch_init() finds the GT911 or the ST712x controller itself. */
+typedef enum {
+    LCD_CTRL_UNKNOWN = 0,
+    LCD_CTRL_ST7121,        /* touch at 0x55, firmware 1 */
+    LCD_CTRL_ST7123,        /* touch at 0x55, firmware 3; after Oct 2025 */
+    LCD_CTRL_ILI9881C,      /* GT911 touch; the first boards */
+} lcd_controller_t;
+
+/* LCD_CTRL_UNKNOWN before lcd_init(). */
+lcd_controller_t lcd_controller(void);
+/* "ST7121", "ST7123", "ILI9881C", or "none" before lcd_init(). */
+const char *lcd_controller_name(void);
 
 /* Backlight, 0-100, clamped. */
 esp_err_t lcd_backlight_set(int percent);
