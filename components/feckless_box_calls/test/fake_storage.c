@@ -143,6 +143,7 @@ bool storage_usb_busy(void) { return false; }
 bool storage_usb_powered(void) { return true; }
 void storage_sd_info(storage_sd_info_t *o) { memset(o, 0, sizeof *o); o->present = true; strcpy(o->type, "SDHC/SDXC"); o->capacity_mb = 30436; }
 void storage_usb_info(storage_usb_info_t *o) { memset(o, 0, sizeof *o); o->vid = 0x0781; }
+bool storage_space(storage_id_t id, storage_space_t *o) { memset(o, 0, sizeof *o); if (id != STORAGE_SD) return false; o->free_bytes = 5000000000ull; o->file_max = 0xFFFFFFFFull; return true; }
 void storage_hold_background(storage_id_t id) { bg = (int)id; }
 void storage_hold_readers(uint32_t m) { readers_mask = (int)m; }
 void storage_hold_brief(storage_id_t id) { brief[id]++; }

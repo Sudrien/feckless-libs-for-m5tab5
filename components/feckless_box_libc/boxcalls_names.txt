@@ -184,6 +184,7 @@ clearerr
 fileno
 fsync
 unlink
+storage_space
 audio_out_init
 audio_out_set_volume
 audio_out_headphones

@@ -1080,6 +1080,17 @@ H(c_storage_usb_info)
     *ret = 0;
     return true;
 }
+/* 9036 */
+H(c_storage_space)
+{
+    storage_space_t sp;
+    *ret = 0;
+    if (a[0] < STORAGE_COUNT && ok_ptr(w, a[1], sizeof sp)) {
+        *ret = storage_space((storage_id_t)a[0], &sp);
+        memcpy((void *)(uintptr_t)a[1], &sp, sizeof sp);
+    }
+    return true;
+}
 H(c_storage_usb_busy) { (void)w; (void)a; *ret = storage_usb_busy(); return true; }
 H(c_storage_usb_power) { (void)w; *ret = storage_usb_power(a[0] != 0); return true; }
 H(c_storage_usb_powered) { (void)w; (void)a; *ret = storage_usb_powered(); return true; }
@@ -1144,6 +1155,8 @@ const feckless_umode_call_t box_storage_calls[] = {
     FN(storage_release_brief),
     /* u-feckless-0050 */
     FN(ferror), FN(feof), FN(clearerr), FN(fileno), FN(fsync), FN(unlink),
+    /* 9036 */
+    FN(storage_space),
 };
 const uint32_t box_storage_calls_n = sizeof box_storage_calls / sizeof box_storage_calls[0];
 

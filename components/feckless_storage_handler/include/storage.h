@@ -90,6 +90,24 @@ const char *storage_label(storage_id_t id);
  */
 int storage_ff_drive(storage_id_t id);
 
+/*
+ * 9036: room on a volume, before writing a large file to it -- for a
+ * download that should be refused at the start rather than fail at 90%.
+ * file_max is the largest single file the volume's filesystem can hold:
+ * 4 GB less a byte on FAT12/16/32, UINT64_MAX on exFAT. FatFs's
+ * f_getfree(), which on a FAT32 card whose FSINFO is not trusted reads
+ * the whole FAT once (seconds on a large card); later calls are FatFs's
+ * cached count. False with the struct zeroed when the volume is not
+ * mounted or FatFs fails.
+ */
+typedef struct {
+    uint64_t free_bytes;
+    uint64_t file_max;
+    bool     exfat;
+} storage_space_t;
+
+bool storage_space(storage_id_t id, storage_space_t *out);
+
 /* Which volume a path lives on, or STORAGE_COUNT for neither. */
 storage_id_t storage_of_path(const char *path);
 

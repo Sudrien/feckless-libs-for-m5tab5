@@ -6130,3 +6130,29 @@ an ESP-IDF build (none in the session); `wifiadd`'s and `wifijoin`'s
 behaviour, which is Defeatist's as run on its board, but not run here;
 the form on a Tab5 in any app -- Spurious's next patch is the first.
 
+
+### 9036 -- storage_space(): room for a download, and netform's version
+
+Spurious is to download Kiwix files of up to several gigabytes, onto a
+card that may be FAT32, where a file stops at 4 GB. Refusing at the
+start is better than failing at 90%, and a boxed app could not ask:
+`f_getfree()` is in the ABI's storage section but takes a `FATFS **`,
+which a box cannot be handed, and the box never answered it.
+`storage_space(id, &out)` gives the free bytes, whether the volume is
+exFAT, and the largest file it can hold (4 GB less a byte on FAT,
+`UINT64_MAX` on exFAT). It is in the storage section and the box's
+calls (`box_storage.c`, `boxcalls_names.txt` regenerated). On a FAT32
+card with an untrusted FSINFO the first call reads the whole FAT.
+
+An app that imports it will not load under a launcher built before
+this; Spurious's next release is the first, with Avoidant updated
+beside it.
+
+Also: 9035 gave `feckless_netform` version 0.1.0, and CI's "One
+version" check wants every component at the same one; it is 0.13.7
+like the rest.
+
+*Checked:* `make -C components/feckless_box_calls/test` (455 calls, the
+names file matching the table), the ABI's filter and own-calls tests,
+the storage handler's host test. *Not checked:* `storage.c` compiled
+with ESP-IDF (none in the session); the numbers on a real card.

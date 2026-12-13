@@ -54,6 +54,7 @@ storage_release_brief
 storage_sd_info
 storage_usb_busy
 storage_usb_info
+storage_space
 storage_usb_power
 storage_usb_powered
 

@@ -361,6 +361,31 @@ int storage_ff_drive(storage_id_t id)
     return -1;
 }
 
+bool storage_space(storage_id_t id, storage_space_t *out)
+{
+    if (!out) return false;
+    memset(out, 0, sizeof *out);
+    if (!storage_present(id)) return false;
+    const int drv = storage_ff_drive(id);
+    if (drv < 0) return false;
+    char root[8];
+    snprintf(root, sizeof(root), "%d:", drv);
+    FATFS *fs = NULL;
+    DWORD clusters = 0;
+    if (f_getfree(root, &clusters, &fs) != FR_OK || !fs) return false;
+#if FF_MAX_SS != FF_MIN_SS
+    const uint64_t ss = fs->ssize;
+#else
+    const uint64_t ss = FF_MAX_SS;
+#endif
+    out->free_bytes = (uint64_t)clusters * fs->csize * ss;
+#if FF_FS_EXFAT
+    out->exfat = fs->fs_type == FS_EXFAT;
+#endif
+    out->file_max = out->exfat ? UINT64_MAX : 0xFFFFFFFFull;
+    return true;
+}
+
 uint32_t storage_generation(void) { return s_generation; }
 
 void storage_hold(storage_id_t id) { s_held = id; }

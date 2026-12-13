@@ -1,4 +1,4 @@
-version: "0.1.0"
+version: "0.13.7"
 description: >-
   Adding a Wi-Fi network on the M5Stack Tab5's own screen: a scan list,
   the name and password typed on feckless_keyboard, joined and saved

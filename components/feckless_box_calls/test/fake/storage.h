@@ -20,6 +20,9 @@ bool storage_usb_power(bool on);
 bool storage_usb_busy(void);
 bool storage_usb_powered(void);
 void storage_sd_info(storage_sd_info_t *out);
+/* 9036 */
+typedef struct { uint64_t free_bytes; uint64_t file_max; bool exfat; } storage_space_t;
+bool storage_space(storage_id_t id, storage_space_t *out);
 void storage_usb_info(storage_usb_info_t *out);
 void storage_hold_background(storage_id_t id);
 void storage_hold_readers(uint32_t mask);
