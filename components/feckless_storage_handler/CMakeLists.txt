@@ -17,6 +17,24 @@ idf_component_register(
     PRIV_REQUIRES esp_timer fatfs sdmmc esp_driver_sdmmc usb usb_host_msc
 )
 
+# 9034: IDF 6.1's SD host driver prints "src_freq_hz" at every host
+# init -- once a second while the slot is empty, as the poll tries to
+# mount. It is an ESP_EARLY_LOGI, and an early log has no tag filtering
+# (esp_log_level.h), so esp_log_level_set("SD_HOST", ...) never reached it.
+# Its component is compiled with its logs at WARN instead: that line is
+# its only INFO, and its warnings and errors still show. IDF's own
+# components come before this one, so its target exists here.
+if(NOT CMAKE_BUILD_EARLY_EXPANSION)
+    idf_component_get_property(_sdmmc_lib esp_driver_sdmmc COMPONENT_LIB)
+    if(TARGET ${_sdmmc_lib})
+        target_compile_definitions(${_sdmmc_lib} PRIVATE LOG_LOCAL_LEVEL=ESP_LOG_WARN)
+    else()
+        message(WARNING "feckless_storage_handler: esp_driver_sdmmc's library is not "
+                "made yet; its \"src_freq_hz\" line will print once a second with "
+                "no card in")
+    endif()
+endif()
+
 # 3004: usb_host_msc is required by name. The one beside this component
 # in feckless-libs has the Tab5's fixes; say so when another is in use
 # (the registry's, or a project's own copy), rather than fail -- it

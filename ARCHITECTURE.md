@@ -6062,3 +6062,28 @@ graphics_handler host tests. *Not built* with ESP-IDF (none here, and
 the registry is not reachable). *Not run* on any board: the ST7121 path
 is the same code with the same numbers; the ST7123 and ILI9881C paths
 have never been on a panel.
+
+### 9034 -- the SD host's "src_freq_hz" quieted where it is printed
+
+With no card in, the storage poll tries a mount once a second, and IDF
+6.1's SD host driver printed `I (...) SD_HOST: src_freq_hz: 160000000` at
+each host init -- in Spurious's log, 52 lines while a card was out for 53
+seconds. `sd_mount_at()` set `SD_HOST` to WARN, and the poll's QUIET list
+set it to NONE around the mount, but the line is an `ESP_EARLY_LOGI`
+(`sd_host_sdmmc.c:119`), and an early log has no tag filtering: IDF's
+`esp_log_level.h` checks it against the file's compile-time
+`LOG_LOCAL_LEVEL` and the default level only. So
+`feckless_storage_handler`'s CMakeLists.txt now compiles
+`esp_driver_sdmmc` with `LOG_LOCAL_LEVEL=ESP_LOG_WARN`. That line is the
+driver's only INFO (the rest are DEBUG); its warnings and errors still
+print. IDF's components are added before a managed one, so the target
+exists when this runs; if it ever does not, the build warns and goes
+on. The `esp_log_level_set()` that never worked is gone from
+`sd_mount_at()`; the QUIET list keeps `SD_HOST` for the driver's
+ordinary logs.
+
+*Checked:* in esp-idf at 2ef4b3a, the line is the driver's only
+`ESP_EARLY_LOG*` and its only INFO, nothing in it sets `LOG_LOCAL_LEVEL`,
+and nothing compares `LOG_LOCAL_LEVEL` in an `#if`. *Not checked:* a
+build -- there is no ESP-IDF in the session; a Tab5's next boot with the
+slot empty is the test.
