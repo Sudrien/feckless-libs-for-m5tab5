@@ -367,9 +367,9 @@ bool storage_space(storage_id_t id, storage_space_t *out)
     memset(out, 0, sizeof *out);
     if (!storage_present(id)) return false;
     const int drv = storage_ff_drive(id);
-    if (drv < 0) return false;
-    char root[8];
-    snprintf(root, sizeof(root), "%d:", drv);
+    if (drv < 0 || drv >= FF_VOLUMES || drv > 9) return false;
+    /* "0:" by hand: GCC's -Wformat-truncation cannot see drv's range */
+    const char root[3] = { (char)('0' + drv), ':', '\0' };
     FATFS *fs = NULL;
     DWORD clusters = 0;
     if (f_getfree(root, &clusters, &fs) != FR_OK || !fs) return false;

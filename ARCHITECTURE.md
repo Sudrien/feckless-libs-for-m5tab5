@@ -6156,3 +6156,13 @@ like the rest.
 names file matching the table), the ABI's filter and own-calls tests,
 the storage handler's host test. *Not checked:* `storage.c` compiled
 with ESP-IDF (none in the session); the numbers on a real card.
+
+### 9037 -- storage_space()'s drive name without snprintf
+
+9036's `snprintf(root, 8, "%d:", drv)` failed Spurious's build:
+`-Werror=format-truncation` cannot see that `drv` is a FatFs drive
+number, 0 or 1, and counts ten digits. The name is now built by hand,
+with `drv` checked against `FF_VOLUMES` (and 9, one digit) first.
+
+*Checked:* the reported line is the only snprintf in `storage_space()`.
+*Not checked:* the build -- the user's is the test.
