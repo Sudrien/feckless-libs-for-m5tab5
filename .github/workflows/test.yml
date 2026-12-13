@@ -31,6 +31,9 @@ jobs:
       # 9012: over the real storage_list.c.
       - name: feckless_chooser
         run: make -C components/feckless_chooser/test
+      # 9035: Defeatist's form test, and the word table against the source.
+      - name: feckless_netform
+        run: make -C components/feckless_netform/test
       # 9030: the receiver against lrzsz's sz, and fcon_path().
       - name: feckless_console tools
         run: sudo apt-get install -y --no-install-recommends lrzsz

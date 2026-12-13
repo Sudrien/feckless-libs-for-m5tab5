@@ -14,6 +14,7 @@ under one tag:
 | `feckless_keyboard` | An on-screen keyboard drawn with gfx and driven by the app's own taps: four rows staggered as a real keyboard's, a number row, shift and caps lock, and a symbol page |
 | `feckless_console` | Line commands on the USB-C port -- volumes, listing, SHA-256, rm, mkdir -- and files to the card or a drive by YMODEM and YMODEM-G, with a firmware's own commands added: Avoidant's console, for any firmware |
 | `feckless_chooser` | A file chooser drawn with gfx and driven by the app's keys and taps: a folder's entries from `storage_list.h`, a row each with size and date, into folders and back out; the app's filter decides what is listed and the app what a chosen file means |
+| `feckless_netform` | Adding a Wi-Fi network on the device's own screen: the scan as a list, the password typed on `feckless_keyboard`, joined on a task of its own and saved to wifistore as it joined (PSK or passphrase by WPA2/WPA3), its words in seven languages -- Defeatist's, for any app |
 | `feckless_mail` | The outgoing mail account -- SMTP server, TLS or STARTTLS, login, app password, From and To -- in NVS for a launcher and its apps to share, a form to set it, drawn with gfx and typed on `feckless_keyboard` or a USB keyboard, and `mailsend()` to send with it over TLS or STARTTLS (from a boxed app, the launcher sends it, 9021) |
 | `feckless_libversions` | The libraries an app was built from, with versions and licences, as a table: `libversions.h` and `libversions.tsv`, generated at configure time from the lock, vendored components, the fonts, the image decoders' pins and the app's own rows; drawing it is the app's |
 | `feckless_camera` | The SC202CS camera on MIPI CSI, as luma frames, through esp_video; it takes the I2C bus from `feckless_drivers`' tab5io as an argument |
@@ -99,6 +100,10 @@ component needs:
 - `feckless_chooser`: `feckless_graphics_handler` and
   `feckless_storage_handler`. It links into an app's ELF; its gfx calls
   are the core list's, its storage calls the ABI's storage section.
+- `feckless_netform`: `feckless_graphics_handler`, `feckless_keyboard` and
+  `feckless_network_handler`. It links into an app's ELF; its gfx calls
+  are the core list's, its Wi-Fi and wifistore calls the ABI's network
+  section, its task and mutex the core list's.
 - `feckless_mail`: `feckless_nvs_handler`, `feckless_graphics_handler` and
   `feckless_keyboard`. It links into an app's ELF; its NVS calls are the
   ABI's nvs section, its gfx calls the core list's. `mailsend()` also

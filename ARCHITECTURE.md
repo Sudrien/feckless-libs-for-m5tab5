@@ -6087,3 +6087,46 @@ ordinary logs.
 and nothing compares `LOG_LOCAL_LEVEL` in an `#if`. *Not checked:* a
 build -- there is no ESP-IDF in the session; a Tab5's next boot with the
 slot empty is the test.
+
+### 9035 -- feckless_netform: a Wi-Fi network typed on the screen
+
+Spurious is to download dictionaries on the Tab5, and the user asked for
+the network to be added "on screen like errant, no phone". Defeatist
+already does that (its u-defeatist-0048): a scan list, the password on
+`feckless_keyboard`, the join on a task of its own, saved to wifistore.
+It is lifted here whole, so Spurious and the rest use one form rather
+than a third copy.
+
+- `netform.c` is Defeatist's, unchanged but for names. Its words were
+  `_()` into Defeatist's catalogue; here they are `T()` into the
+  component's own table (`netform_text.c`): 30 strings, English and the
+  six languages the apps draw, taken from Defeatist's translations.
+  `netform_set_language()` picks one ("pt-BR" is "pt"; "zh-CN" only
+  whole); anything else draws English. Two strings said "the player"
+  and now do not: "Wi-Fi is off." and "That could not be started. Try
+  again.", translated anew.
+- `netcheck.c` is the part of Defeatist's `portalweb.c` the join needs
+  -- the pair's check, the scan's WPA2/WPA3 reading, the order to try,
+  hex -- renamed so Defeatist, which keeps its portal, links both.
+- `wifijoin.c` and `wifiadd.c` are Defeatist's: try the derived PSK then
+  the passphrase on WPA2, the passphrase alone where WPA3 is offered,
+  save exactly what joined; scans and joins on a 6 KB task, results
+  taken by generation. `wifiadd` now makes its mutex before starting a
+  task, so the two can never both make it.
+- `netform_run.c` is Defeatist's panel glue (`nf_open`, `nf_poll`,
+  `nf_tap`) as `netform_open`, `netform_poll` and `netform_touch`.
+
+Every call it makes in a box is already exported: the Wi-Fi and
+wifistore ones in the network section, the task and mutex in the core
+list.
+
+*Checked:* `make -C components/feckless_netform/test` -- Defeatist's 66
+form checks over the real gfx.c, keyboard and netcheck; a table check
+(854) that every `T()` key in netform.c has a row, every row all seven
+languages with the same printf conversions, the language choice, and
+netcheck's verdicts; every source compiled at -O2 with -Werror against
+the network handler's fakes. All under ASan and UBSan. *Not checked:*
+an ESP-IDF build (none in the session); `wifiadd`'s and `wifijoin`'s
+behaviour, which is Defeatist's as run on its board, but not run here;
+the form on a Tab5 in any app -- Spurious's next patch is the first.
+
