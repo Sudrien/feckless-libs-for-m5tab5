@@ -31,7 +31,7 @@ HDR := $(wildcard ../include/*.h ../src/*.h)
 all: run warn
 
 netformtest: netformtest.c $(FORM) $(HDR)
-	$(CC) $(CFLAGS) -I$(GFX)/fonts/arabixel -o $@ netformtest.c $(FORM) $(KBD)/src/feckless_keyboard.c \
+	$(CC) $(CFLAGS) -I$(GFX)/fonts/arabixel -o $@ netformtest.c $(FORM) $(KBD)/src/feckless_keyboard.c $(KBD)/src/kbd_cands.c \
 	    $(GFXSRC) $(LDFLAGS)
 
 texttest: texttest.c $(FORM) $(HDR)

@@ -6255,3 +6255,23 @@ back, a text too full left as it was, no strip on ABC, French, or a
 romaji still waiting. Both sources at -O2 -Werror. `make preview` draws
 the strip over the real table (looked at). *Not checked:* the firmware's
 build; a release with the tables attached; a Tab5.
+
+### 9040 -- the forms' tests link kbd_cands.c; the keyboard test's leftovers
+
+CI's host tests failed at netform after 9039: netform's and mail's tests
+build the real `feckless_keyboard.c`, which calls `kbd_cands_update()` and
+`kbd_cands_draw()` since 9039, and did not build `kbd_cands.c` beside it
+("undefined reference to `kbd_cands_draw'"). Both Makefiles name it now.
+The 9039 run had checked the keyboard's own tests and not theirs.
+
+Also: the first 9038 sent committed the keyboard test's `render` binary
+and its `kb_*.ppm` previews; they are removed, and `test/.gitignore`
+names them and the test binaries.
+
+Defeatist's `texttest/Makefile` builds `feckless_keyboard.c` too, from the
+managed component; it needs `kbd_cands.c` beside it when it follows
+v0.13.8.
+
+*Checked:* every `make -C` and `cmake -P` in `test.yml` run here: all pass
+but the console's, which needs `sz` (lrzsz) that CI installs and this
+session lacks. *Not checked:* CI itself.

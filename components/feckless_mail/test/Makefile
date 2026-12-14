@@ -19,7 +19,7 @@ INC := -I../include -I../../feckless_keyboard/include -I../../feckless_nvs_handl
 GFXSRC := $(GFX)/test/shim.c $(GFX)/src/gfx.c $(GFX)/src/fontfiles.c $(GFX)/fonts/ark12/ark12.c \
           $(GFX)/fonts/arabixel/arabixel_tab.c $(GFX)/fonts/arabixel/arabixel_shape.c
 SMTPSRC := smtptest.c ../src/mailsmtp.c ../src/mailcfg.c fake_nvs.c $(GFX)/test/shim.c
-SRC := mailtest.c fake_nvs.c ../src/mailcfg.c ../src/mailform.c ../../feckless_keyboard/src/feckless_keyboard.c
+SRC := mailtest.c fake_nvs.c ../src/mailcfg.c ../src/mailform.c ../../feckless_keyboard/src/feckless_keyboard.c ../../feckless_keyboard/src/kbd_cands.c   # 9039
 CFLAGS := -std=c11 -g -O1 -D_GNU_SOURCE -Wall -Wextra -fsanitize=address,undefined \
           -fno-sanitize-recover=all -fno-omit-frame-pointer $(INC)
 WARNCFLAGS := -std=c11 -O2 -Wall -Wextra -Werror $(INC)
