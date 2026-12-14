@@ -24,13 +24,22 @@ int main(void)
 {
     if (gfx_init(NULL, W, H) != ESP_OK) return 1;
     const uint16_t *fb = shim_last_big_alloc;
-    static const struct { const char *name; uint8_t shift; bool sym; } st[] = {
-        { "lower", KBD_SHIFT_OFF, false }, { "shift", KBD_SHIFT_ONCE, false },
-        { "caps", KBD_SHIFT_LOCK, false }, { "symbols", KBD_SHIFT_OFF, true },
+    static const struct { const char *name; uint8_t shift; bool sym; uint8_t layout; bool alt; } st[] = {
+        { "lower", KBD_SHIFT_OFF, false, 0, false }, { "shift", KBD_SHIFT_ONCE, false, 0, false },
+        { "caps", KBD_SHIFT_LOCK, false, 0, false }, { "symbols", KBD_SHIFT_OFF, true, 0, false },
+        /* 9038: each layout's own page, and Japanese's kana page */
+        { "es_accents", KBD_SHIFT_OFF, false, KBD_LAYOUT_ES, true },
+        { "fr_accents", KBD_SHIFT_OFF, false, KBD_LAYOUT_FR, true },
+        { "fr_accents_shift", KBD_SHIFT_ONCE, false, KBD_LAYOUT_FR, true },
+        { "it_accents", KBD_SHIFT_OFF, false, KBD_LAYOUT_IT, true },
+        { "pt_accents", KBD_SHIFT_OFF, false, KBD_LAYOUT_PT, true },
+        { "fr_letters", KBD_SHIFT_OFF, false, KBD_LAYOUT_FR, false },
+        { "ja_kana", KBD_SHIFT_OFF, false, KBD_LAYOUT_JA, false },
     };
     for (unsigned i = 0; i < sizeof st / sizeof st[0]; i++) {
         kbd_t k = { .x = 0, .y = 0, .w = W, .key_h = KEY_H, .scale = 3, .key = C_KEY,
-                    .text = C_TEXT, .on = C_ON, .shift = st[i].shift, .symbols = st[i].sym };
+                    .text = C_TEXT, .on = C_ON, .shift = st[i].shift, .symbols = st[i].sym,
+                    .layout = st[i].layout, .alt = st[i].alt };
         int h = kbd_h(&k);
         gfx_fill_rect(0, 0, W, h, C_BG);
         kbd_draw(&k);

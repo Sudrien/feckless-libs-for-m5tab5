@@ -6166,3 +6166,42 @@ with `drv` checked against `FF_VOLUMES` (and 9, one digit) first.
 
 *Checked:* the reported line is the only snprintf in `storage_space()`.
 *Not checked:* the build -- the user's is the test.
+
+### 9038 -- feckless_keyboard: layouts for the apps' languages
+
+The keyboard typed ASCII and nothing else, and del took a byte -- half of
+a UTF-8 character. The apps draw seven languages; a dictionary reader
+asked in French could not type *été*. The user's choices: the languages
+the apps have (en es fr it pt ja zh-CN), the layout following the screen
+language.
+
+- A key types a Unicode code point: `kbd_hit()` can return one above
+  0x7F; `kbd_edit()` writes UTF-8 and del takes a whole character. ASCII
+  is unchanged, so every caller works as before, and the forms that take
+  ASCII only (netform's password, mailform) filter as they did.
+- `kbd_t.layout` (`KBD_LAYOUT_*`, zero English) and `kbd_layout_for()`
+  from a language code. Spanish, French, Italian and Portuguese have a
+  third page between the letters and #+ -- the page key reads "àé", then
+  "#+", then "ab" -- with the language's accented letters and marks (ñ ¿
+  ¡ for Spanish; œ æ ÿ « » for French; ã õ ª º for Portuguese); shift
+  gives the capitals, a slot the language has no accent for keeps its
+  plain letter. No euro sign: Ark12 has no glyph for it.
+- Japanese: romaji to kana, as an IME without its kanji step, in
+  `kbd_type()` -- `kbd_edit()` and then the layout's work. "ka" is か,
+  "kyo" きょ, a doubled consonant or "tch" っ, n before a consonant ん, "nn"
+  or "n'" ん (a last n waits, as in Microsoft's IME: "konnichiha" needs
+  "konnnichiha"), "-" ー; a syllable begun with a capital is katakana, so
+  shift lock types a katakana word. The page key goes "#+", "ABC" (the
+  letters as typed), "かな". Kanji would need a reading table and a
+  candidate bar; not here.
+- Chinese types pinyin on the English keyboard; hanzi need the same table
+  and bar as kanji.
+
+*Checked:* `make -C components/feckless_keyboard/test`: every pixel of the
+band in seven states for each of the seven layouts taps the key drawn
+under it (12.4 million taps); the page cycles, accents and their
+capitals, a kept letter, UTF-8 edits and del, and 24 romaji cases typed a
+key at a time, with the buffer never overrun; the source at -O2 -Werror.
+netform's and mail's tests still pass. `make preview` draws each layout's
+own page (looked at: every accent has a glyph once the euro was taken
+out). *Not checked:* the firmware's build; a Tab5.

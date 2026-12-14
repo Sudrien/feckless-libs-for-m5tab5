@@ -17,6 +17,23 @@
  * other page has no key for, and back. With both, every printable ASCII
  * character but space has a key; space, enter and the like are the app's.
  *
+ * 9038: layouts, for the languages the apps draw. kbd_t.layout picks one
+ * (kbd_layout_for() from a language code; zero is English, as before):
+ *
+ *   en, zh   the keyboard above (Chinese types pinyin; no hanzi yet)
+ *   es fr    a third page, the language's accented letters and marks
+ *   it pt    (shift for capitals), between the letters and #+: the
+ *            page key reads "àé", then "#+", then "ab"
+ *   ja       romaji to kana: "ka" types か, as a phone's or a PC's IME
+ *            without the kanji step; capitals give katakana (shift lock
+ *            for a word), "-" ー, "nn" or "n'" ん, a doubled consonant っ.
+ *            The page key goes "#+", then "ABC" (letters as typed),
+ *            then "かな" back. The conversion is kbd_type()'s.
+ *
+ * A key types a Unicode code point, so kbd_hit() can return one above
+ * 0x7F; kbd_edit() writes it as UTF-8, and del takes a whole character.
+ * Apps that take ASCII only (passwords) filter as they did.
+ *
  * It owns no hardware and no task. The app's own UI code draws it into a
  * band of the framebuffer, blits as it blits everything else, and hands it
  * the taps it reads from touch: whatever writes the screen stays the one
@@ -39,6 +56,14 @@
 #define KBD_DEL     (-1)    /* del */
 #define KBD_STATE   (-2)    /* shift or #+: the keys' labels changed */
 
+/* 9038: the layouts. */
+enum {
+    KBD_LAYOUT_EN = 0,
+    KBD_LAYOUT_ES, KBD_LAYOUT_FR, KBD_LAYOUT_IT, KBD_LAYOUT_PT,
+    KBD_LAYOUT_JA, KBD_LAYOUT_ZH,
+    KBD_LAYOUT_COUNT
+};
+
 /* shift's three states. */
 enum { KBD_SHIFT_OFF, KBD_SHIFT_ONCE, KBD_SHIFT_LOCK };
 
@@ -54,7 +79,15 @@ typedef struct {
     uint16_t on;            /* shift or #+ while it is on */
     uint8_t shift;          /* KBD_SHIFT_* */
     bool symbols;           /* the symbol page */
+    /* 9038 */
+    uint8_t layout;         /* KBD_LAYOUT_*; set by the app */
+    bool alt;               /* the layout's own page: accents, or ja's ABC */
 } kbd_t;
+
+/* 9038: the layout for a language code: "es", "fr", "it", "pt", "ja",
+ * "zh" or "zh-CN" (a region after the language is ignored); anything
+ * else, or NULL, English. */
+uint8_t kbd_layout_for(const char *code);
 
 /* The band's height. */
 int kbd_h(const kbd_t *k);
@@ -69,7 +102,12 @@ void kbd_draw(const kbd_t *k);
  * can have changed. */
 int kbd_hit(kbd_t *k, int tx, int ty);
 
-/* A key applied to text of size bytes: KBD_DEL drops the last character,
- * a character is appended if one more fits with its terminator, and
- * KBD_NONE or KBD_STATE does nothing. */
+/* A key applied to text of size bytes: KBD_DEL drops the last character
+ * (9038: a whole UTF-8 one), a character is appended as UTF-8 if it fits
+ * with its terminator, and KBD_NONE or KBD_STATE does nothing. */
 void kbd_edit(char *text, size_t size, int key);
+
+/* 9038: kbd_edit(), and then what the layout does to what was typed:
+ * Japanese romaji to kana on the kana page. For a layout that converts
+ * nothing it is kbd_edit(). Apps that want the layouts call this. */
+void kbd_type(const kbd_t *k, char *text, size_t size, int key);

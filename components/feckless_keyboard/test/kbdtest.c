@@ -74,13 +74,25 @@ static void draw(const kbd_t *k)
     }
 }
 
-/* What a tap on a drawn key should give. */
+/* The code point a UTF-8 label starts with. */
+static int cp(const char *s)
+{
+    const unsigned char *p = (const unsigned char *)s;
+    if (p[0] < 0x80) return p[0];
+    if (p[0] < 0xE0) return (p[0] & 0x1F) << 6 | (p[1] & 0x3F);
+    return (p[0] & 0x0F) << 12 | (p[1] & 0x3F) << 6 | (p[2] & 0x3F);
+}
+
+/* What a tap on a drawn key should give. 9038: the page key's labels,
+ * and code points. */
 static int expect(const drawn_t *d)
 {
-    if (!strcmp(d->label, "shift") || !strcmp(d->label, "SHIFT") ||
-        !strcmp(d->label, "#+") || !strcmp(d->label, "ab")) return KBD_STATE;
+    static const char *const state[] = { "shift", "SHIFT", "#+", "ab", "\xC3\xA0\xC3\xA9", "ABC",
+                                         "\xE3\x81\x8B\xE3\x81\xAA" };
+    for (unsigned i = 0; i < sizeof state / sizeof state[0]; i++)
+        if (!strcmp(d->label, state[i])) return KBD_STATE;
     if (!strcmp(d->label, "del")) return KBD_DEL;
-    return (unsigned char)d->label[0];
+    return cp(d->label);
 }
 
 static const drawn_t *drawn_at(int x, int y)
@@ -156,17 +168,22 @@ static void test_stagger(int x, int w)
     }
 }
 
-/* Every pixel of the band, in each state: the drawn key's tap, or nothing. */
+/* Every pixel of the band, in each state and (9038) each layout and page:
+ * the drawn key's tap, or nothing. */
 static void test_every_pixel(void)
 {
-    static const struct { uint8_t shift; bool sym; } st[] = {
-        { KBD_SHIFT_OFF, false }, { KBD_SHIFT_ONCE, false }, { KBD_SHIFT_LOCK, false }, { KBD_SHIFT_OFF, true },
+    static const struct { uint8_t shift; bool sym, alt; } st[] = {
+        { KBD_SHIFT_OFF, false, false }, { KBD_SHIFT_ONCE, false, false }, { KBD_SHIFT_LOCK, false, false },
+        { KBD_SHIFT_OFF, true, false }, { KBD_SHIFT_OFF, false, true }, { KBD_SHIFT_ONCE, false, true },
+        { KBD_SHIFT_LOCK, false, true },
     };
     long taps = 0, gaps = 0;
-    for (unsigned s = 0; s < 4; s++) {
+    for (unsigned s = 0; s < 7 * KBD_LAYOUT_COUNT; s++) {
         kbd_t k = spurious();
-        k.shift = st[s].shift;
-        k.symbols = st[s].sym;
+        k.layout = (uint8_t)(s / 7);
+        k.shift = st[s % 7].shift;
+        k.symbols = st[s % 7].sym;
+        k.alt = st[s % 7].alt;
         draw(&k);
         for (int y = k.y; y < k.y + kbd_h(&k); y++)
             for (int x = k.x; x < k.x + k.w; x++) {
@@ -285,6 +302,149 @@ static void test_edit(void)
     CHECK(!strcmp(t, "ab"), "del: \"%s\"", t);
 }
 
+/* ---- 9038 -------------------------------------------------------------- */
+
+static void tap_label(kbd_t *k, const char *label, int *out)
+{
+    draw(k);
+    const drawn_t *d = drawn_label(label);
+    CHECK(d != NULL, "no key \"%s\" (layout %d)", label, k->layout);
+    *out = d ? kbd_hit(k, d->x0 + 5, d->y0 + 5) : KBD_NONE;
+}
+
+static void test_layouts(void)
+{
+    CHECK(kbd_layout_for(NULL) == KBD_LAYOUT_EN, "NULL");
+    CHECK(kbd_layout_for("en") == KBD_LAYOUT_EN, "en");
+    CHECK(kbd_layout_for("fr") == KBD_LAYOUT_FR, "fr");
+    CHECK(kbd_layout_for("pt-BR") == KBD_LAYOUT_PT, "pt-BR");
+    CHECK(kbd_layout_for("zh-CN") == KBD_LAYOUT_ZH, "zh-CN");
+    CHECK(kbd_layout_for("ja") == KBD_LAYOUT_JA, "ja");
+    CHECK(kbd_layout_for("french") == KBD_LAYOUT_EN, "french");
+    CHECK(kbd_layout_for("de") == KBD_LAYOUT_EN, "de");
+
+    /* French: letters, àé, #+, ab */
+    kbd_t k = spurious();
+    k.layout = KBD_LAYOUT_FR;
+    int c;
+    tap_label(&k, "\xC3\xA0\xC3\xA9", &c);
+    CHECK(c == KBD_STATE && k.alt && !k.symbols, "fr: àé to the accents");
+    draw(&k);
+    CHECK(drawn_label("\xC3\xA0") && drawn_label("\xC5\x93") && drawn_label("\xC3\xA7"), "fr: à œ ç drawn");
+    CHECK(drawn_label("#+") && drawn_label("#+")->bg == C_ON, "fr accents: #+ next, lit");
+    tap_label(&k, "\xC3\xA9", &c);
+    CHECK(c == 0xE9, "é is U+00E9: %#x", c);
+    tap_label(&k, "shift", &c);
+    tap_label(&k, "\xC3\x89", &c);              /* É */
+    CHECK(c == 0xC9 && k.shift == KBD_SHIFT_OFF, "shift é: É, the shift used: %#x", c);
+    tap_label(&k, "shift", &c);
+    tap_label(&k, "\xC5\x92", &c);              /* Œ */
+    CHECK(c == 0x152, "Œ %#x", c);
+    tap_label(&k, "shift", &c);
+    tap_label(&k, "shift", &c);
+    tap_label(&k, "\xC5\xB8", &c);              /* Ÿ, caps lock */
+    CHECK(c == 0x178 && k.shift == KBD_SHIFT_LOCK, "lock: Ÿ %#x", c);
+    tap_label(&k, "\xC2\xAB", &c);              /* « stays under lock */
+    CHECK(c == 0xAB, "« %#x", c);
+    tap_label(&k, "SHIFT", &c);
+    tap_label(&k, "#+", &c);
+    CHECK(c == KBD_STATE && k.symbols && !k.alt, "fr: #+ to the symbols");
+    tap_label(&k, "ab", &c);
+    CHECK(c == KBD_STATE && !k.symbols && !k.alt, "fr: ab back to the letters");
+
+    /* an accent page's unused slot keeps its letter */
+    k = spurious();
+    k.layout = KBD_LAYOUT_IT;
+    k.alt = true;
+    tap_label(&k, "m", &c);
+    CHECK(c == 'm', "it accents: m stays m");
+
+    /* English keeps two pages */
+    k = spurious();
+    tap_label(&k, "#+", &c);
+    tap_label(&k, "ab", &c);
+    CHECK(!k.symbols && !k.alt, "en: two pages");
+
+    /* Japanese: kana, #+, ABC, かな */
+    k = spurious();
+    k.layout = KBD_LAYOUT_JA;
+    tap_label(&k, "#+", &c);
+    CHECK(k.symbols, "ja: #+");
+    tap_label(&k, "ABC", &c);
+    CHECK(!k.symbols && k.alt, "ja: ABC");
+    tap_label(&k, "\xE3\x81\x8B\xE3\x81\xAA", &c);
+    CHECK(!k.symbols && !k.alt, "ja: back to kana");
+}
+
+static void test_utf8_edit(void)
+{
+    char t[8] = "";
+    kbd_edit(t, sizeof t, 0xE9);
+    kbd_edit(t, sizeof t, 0x20AC);
+    CHECK(!strcmp(t, "\xC3\xA9\xE2\x82\xAC"), "é€");
+    kbd_edit(t, sizeof t, 0x3042);              /* 3 more: 8 bytes with the 0, no room */
+    CHECK(!strcmp(t, "\xC3\xA9\xE2\x82\xAC"), "あ does not fit");
+    kbd_edit(t, sizeof t, 'a');
+    kbd_edit(t, sizeof t, 'b');
+    CHECK(!strcmp(t, "\xC3\xA9\xE2\x82\xAC" "ab"), "ab fits");
+    kbd_edit(t, sizeof t, KBD_DEL);
+    kbd_edit(t, sizeof t, KBD_DEL);
+    kbd_edit(t, sizeof t, KBD_DEL);
+    CHECK(!strcmp(t, "\xC3\xA9"), "del takes € whole: \"%s\"", t);
+    kbd_edit(t, sizeof t, KBD_DEL);
+    CHECK(!strcmp(t, ""), "and é");
+}
+
+/* romaji typed a key at a time */
+static void romaji_is(const char *keys_typed, const char *want, bool abc)
+{
+    kbd_t k = spurious();
+    k.layout = KBD_LAYOUT_JA;
+    k.alt = abc;
+    char t[64] = "";
+    for (const char *p = keys_typed; *p; p++) kbd_type(&k, t, sizeof t, *p == '<' ? KBD_DEL : *p);
+    CHECK(!strcmp(t, want), "\"%s\": \"%s\", want \"%s\"", keys_typed, t, want);
+}
+
+static void test_romaji(void)
+{
+    romaji_is("ka", "か", false);
+    romaji_is("k", "k", false);                         /* waiting */
+    romaji_is("nihongo", "にほんご", false);
+    romaji_is("kanji", "かんじ", false);
+    romaji_is("shinbun", "しんぶn", false);          /* the last n waits */
+    romaji_is("shinbunn", "しんぶん", false);
+    romaji_is("hon", "ほn", false);                     /* n waits */
+    romaji_is("honn", "ほん", false);
+    romaji_is("hon'", "ほん", false);
+    romaji_is("kitte", "きって", false);
+    romaji_is("matcha", "まっちゃ", false);
+    romaji_is("kyouto", "きょうと", false);
+    romaji_is("tsukue", "つくえ", false);
+    romaji_is("chiizu", "ちいず", false);
+    romaji_is("ra-men", "らーめn", false);
+    romaji_is("ra-menn", "らーめん", false);
+    romaji_is("KOHI-", "コヒー", false);                /* capitals: katakana */
+    romaji_is("Tokyo", "トきょ", false);                /* each syllable by its own first letter */
+    romaji_is("kyaq", "きゃq", false);                  /* not romaji: as typed */
+    romaji_is("ka<", "", false);                        /* del takes か whole */
+    romaji_is("kak<", "か", false);
+    romaji_is("ka", "ka", true);                        /* ABC: as typed */
+    romaji_is("ka-", "ka-", true);
+    /* never past the buffer */
+    kbd_t k = spurious();
+    k.layout = KBD_LAYOUT_JA;
+    char t[7] = "";
+    for (int i = 0; i < 20; i++) kbd_type(&k, t, sizeof t, "kakikukeko"[i % 10]);
+    CHECK(strlen(t) < sizeof t, "bounded: %zu", strlen(t));
+    /* other layouts convert nothing */
+    k.layout = KBD_LAYOUT_FR;
+    char u[8] = "";
+    kbd_type(&k, u, sizeof u, 'k');
+    kbd_type(&k, u, sizeof u, 'a');
+    CHECK(!strcmp(u, "ka"), "fr: ka");
+}
+
 int main(void)
 {
     test_stagger(0, 720);       /* Spurious, portrait */
@@ -295,6 +455,9 @@ int main(void)
     test_coverage();
     test_outside();
     test_edit();
+    test_layouts();
+    test_utf8_edit();
+    test_romaji();
     if (failures) {
         printf("kbdtest: %d failed\n", failures);
         return 1;
