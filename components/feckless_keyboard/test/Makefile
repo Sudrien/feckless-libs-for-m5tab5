@@ -2,6 +2,8 @@
 #   kbdtest   the stagger, every pixel's tap against the key drawn over
 #             it, shift, the symbol page, and every printable character
 #             having a key (8011; 8010's checked the lift against Spurious)
+#   candtest  9039: the candidate strip, and the tables' binary search over
+#             the real ime/ files
 #   preview   render.c: the four states drawn by the real gfx.c, as PPMs;
 #             not part of `all`, for looking at
 #
@@ -23,25 +25,32 @@ WARNCFLAGS := -std=c11 -O2 -Wall -Wextra -Werror $(INC)
 
 all: run warn
 
-kbdtest: kbdtest.c ../src/feckless_keyboard.c ../include/feckless_keyboard.h
-	$(CC) $(CFLAGS) -o $@ kbdtest.c ../src/feckless_keyboard.c $(LDFLAGS)
+SRC := ../src/feckless_keyboard.c ../src/kbd_cands.c
 
-run: kbdtest
+kbdtest: kbdtest.c $(SRC) ../include/feckless_keyboard.h
+	$(CC) $(CFLAGS) -o $@ kbdtest.c $(SRC) $(LDFLAGS)
+
+# 9039: the strip and the tables' search, over the real ime/ files
+candtest: candtest.c $(SRC) ../include/feckless_keyboard.h
+	$(CC) $(CFLAGS) -o $@ candtest.c $(SRC) $(LDFLAGS)
+
+run: kbdtest candtest
 	./kbdtest
+	./candtest ../ime/ime-ja.txt ../ime/ime-zh.txt
 
 # The component as the firmware compiles it: -O2, every warning an error.
 warn:
-	$(CC) $(WARNCFLAGS) -c -o /dev/null ../src/feckless_keyboard.c
+	for f in $(SRC); do $(CC) $(WARNCFLAGS) -c -o /dev/null $$f || exit 1; done
 
 GFXSRC := $(GFX)/test/shim.c $(GFX)/src/gfx.c $(GFX)/src/fontfiles.c $(GFX)/fonts/ark12/ark12.c \
           $(GFX)/fonts/arabixel/arabixel_tab.c $(GFX)/fonts/arabixel/arabixel_shape.c
 
 preview: render.c ../src/feckless_keyboard.c ../include/feckless_keyboard.h
 	$(CC) -std=c11 -O1 -D_GNU_SOURCE -Wno-unused-parameter $(INC) -I$(GFX)/fonts/arabixel \
-	    -o render render.c ../src/feckless_keyboard.c $(GFXSRC) -lm
+	    -o render render.c $(SRC) $(GFXSRC) -lm
 	./render
 
 clean:
-	rm -f kbdtest render kb_*.ppm
+	rm -f kbdtest candtest render kb_*.ppm
 
 .PHONY: all run warn preview clean

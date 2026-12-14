@@ -221,6 +221,7 @@ int kbd_h(const kbd_t *k)
 
 void kbd_draw(const kbd_t *k)
 {
+    kbd_cands_draw(k);                  /* 9039: the strip above, if any */
     for (int r = 0; r < KBD_ROWS; r++)
         for (int i = 0; i < rows[r].n; i++)
             draw_key(k, &rows[r].k[i], k->y + r * k->key_h);
@@ -398,4 +399,5 @@ void kbd_type(const kbd_t *k, char *text, size_t size, int key)
     if (kana && key == '-') key = 0x30FC;   /* ー */
     kbd_edit(text, size, key);
     if (kana && key > 0 && romaji_ch(key)) romaji(text, size);
+    if (k->cands) kbd_cands_update(k, text);   /* 9039 */
 }

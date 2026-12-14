@@ -107,3 +107,14 @@ jobs:
           fi
           gh release upload "$TAG" --clobber \
             "$dir"/*.psfu "$dir"/SHA256SUMS "$dir"/LICENSE-*
+          # 9039: the keyboard's conversion tables, beside the fonts; their
+          # sums under their own name, since the fonts' is SHA256SUMS.
+          ime=components/feckless_keyboard/ime
+          if [ -f "$ime/SHA256SUMS" ]; then
+            (cd "$ime" && sha256sum -c SHA256SUMS)
+            cp "$ime/SHA256SUMS" "$RUNNER_TEMP/SHA256SUMS-ime"
+            gh release upload "$TAG" --clobber \
+              "$ime"/ime-*.txt "$ime"/LICENSE-* "$RUNNER_TEMP/SHA256SUMS-ime"
+          else
+            echo "::warning::$TAG has no $ime; no conversion tables attached."
+          fi

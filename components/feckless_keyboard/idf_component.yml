@@ -2,9 +2,19 @@ version: "0.13.7"
 description: >-
   An on-screen keyboard for the M5Stack Tab5's apps, drawn with gfx and
   driven by the app's own taps: four rows staggered as a real keyboard's,
-  a number row, shift and caps lock, and a symbol page.
+  a number row, shift and caps lock, and a symbol page; accents for
+  es fr it pt, romaji to kana, and kanji and hanzi candidates read from
+  tables on the card.
 url: https://github.com/Sudrien/feckless-libs-for-m5tab5
 license: MIT
+
+# 9039: the conversion tables are release assets an app downloads, like
+# the fonts; the 7 MB of them and their generator stay out of every app's
+# managed_components.
+files:
+  exclude:
+    - "ime/**"
+    - "tools/**"
 
 dependencies:
   idf:

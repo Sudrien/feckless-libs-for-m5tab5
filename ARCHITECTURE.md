@@ -6205,3 +6205,53 @@ key at a time, with the buffer never overrun; the source at -O2 -Werror.
 netform's and mail's tests still pass. `make preview` draws each layout's
 own page (looked at: every accent has a glyph once the euro was taken
 out). *Not checked:* the firmware's build; a Tab5.
+
+### 9039 -- feckless_keyboard: kanji and hanzi candidates
+
+9038 typed kana and pinyin, and stopped there. The user asked for the
+kanji step, with Mozc's open dictionary for Japanese and CC-CEDICT for
+Chinese, the tables downloaded with the fonts.
+
+- **The strip.** `kbd_t.cands` points at a `kbd_cands_t` the app owns: a
+  strip above the keys (`h` high) listing what the text's tail can be
+  written as, best first. The tail is the kana at the end of the text on
+  ja's kana page, or the a-z letters on zh's keyboard; when the whole of
+  it is not a reading, the longest start of it that is ("にほんごを"
+  offers 日本語 and leaves を). Japanese adds the reading in katakana last
+  (or alone, for a loanword no table has). A tap puts the word in place
+  of its reading and looks the rest up; "<" and ">" page. `kbd_type()`
+  looks up after every key; `kbd_draw()` draws the strip; the app asks
+  `kbd_cands_tap()` before `kbd_hit()`. Drawing and tapping share one
+  placement, as the keys share `key_x()`. With `cands` NULL nothing
+  changes.
+- **No dictionary in the keyboard.** The app answers `lookup()`;
+  `kbd_ime_lookup()` is the usual answer, a binary search over a sorted
+  table on the card: stdio only (all of it answered in a box), a few
+  hundred bytes a step and one 4 KB scan.
+- **The tables** (`ime/`, made by `tools/gen_ime.py`): `ime-ja.txt`, 5.2
+  MB, 153,134 readings from Mozc's dictionary_oss -- costs under 7000,
+  proper nouns under 5000, no word that is its own reading in kana or
+  that has Latin letters or digits in it; `ime-zh.txt`, 1.9 MB, 84,711
+  pinyin keys from CC-CEDICT's simplified words, in jieba's frequency
+  order. Licences checked against the sources and copied beside them:
+  Mozc BSD-3-Clause with IPAdic's, ICOT's and the Okinawa dictionary's
+  terms; CC-CEDICT CC BY-SA 4.0 (the full text, from SPDX); jieba MIT.
+- **With the fonts.** `include/kbd_imefiles.h` names them with sizes and
+  sha256, as `gfx_fontfiles.h` does the fonts, and `bump-version.yml`
+  attaches them to the release beside the fonts (their sums as
+  `SHA256SUMS-ime`); `KBD_IME_TAG` is the component's version, as
+  `GFX_FONT_TAG` is the graphics handler's. The first release with them
+  is the next tag: v0.13.7's assets are the fonts alone.
+  `idf_component.yml` leaves `ime/` and `tools/` out of the component an
+  app downloads.
+
+*Checked:* `make -C components/feckless_keyboard/test`: kbdtest as
+before; candtest -- every 97th line of both tables, and the first and
+last, found as themselves by `kbd_ime_lookup()`, keys that are not there
+not found, keys that start each other, a cut at a whole candidate;
+typed romaji and pinyin giving the strip's candidates, the longest
+start, katakana last; each drawn candidate tapped in, paging there and
+back, a text too full left as it was, no strip on ABC, French, or a
+romaji still waiting. Both sources at -O2 -Werror. `make preview` draws
+the strip over the real table (looked at). *Not checked:* the firmware's
+build; a release with the tables attached; a Tab5.
