@@ -16,6 +16,7 @@ came along unchanged.
 | `feckless_redirect.h` | Where a plain-HTTP request goes: an IP address to `<name>.local`, a name kept; pure, host-tested |
 | `wifistore.h` | Up to `WIFISTORE_MAX` saved networks, one NVS blob, ranked against a scan |
 | `ethernet.h` | ASIX AX88772 and CDC-ECM (RTL8152/8153) adapters on the USB-A port; `net_online()`, `net_probe()`, which interface is the default route |
+| `wifipower.h` | How deep the radio may sleep, by the traffic: awake for a download, the IDF's default otherwise, deeper after a quiet minute with no page served. `wifi.c` applies it unless `CONFIG_FECKLESS_WIFI_POWER_AUTO` is off. Header-only and host-tested (9041) |
 | `netlink.h` | When the cable counts as a network, and which interface wins. Header-only and host-tested |
 | `ethcfg.h` | Which USB configuration to ask a Realtek adapter for. For whatever owns the USB host |
 | `feckless_net.h` | The hooks the application supplies |

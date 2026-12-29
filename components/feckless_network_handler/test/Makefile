@@ -17,7 +17,15 @@ CFLAGS  := -std=c11 -g -O1 -Wall -Wextra -Wno-unused-parameter \
            -fno-omit-frame-pointer -I. -Ifake -I../include
 LDFLAGS := -fsanitize=address,undefined -lm
 
-all: run-wifistore run-netlink run-redirect run-fetch
+all: run-wifistore run-netlink run-redirect run-fetch run-wifipower
+
+# 9041: when the radio may sleep, and how deep.
+wifipowertest: wifipowertest.c ../include/wifipower.h
+	$(CC) $(WARNCFLAGS) -c wifipowertest.c -o /dev/null
+	$(CC) $(CFLAGS) -o $@ wifipowertest.c $(LDFLAGS)
+
+run-wifipower: wifipowertest
+	ASAN_OPTIONS=detect_leaks=1:abort_on_error=0 ./wifipowertest
 
 redirecttest: redirecttest.c ../src/feckless_redirect.c ../include/feckless_redirect.h
 	$(CC) $(WARNCFLAGS) -c redirecttest.c -o /dev/null
@@ -111,6 +119,6 @@ run-netlink: netlinktest
 	ASAN_OPTIONS=detect_leaks=1:abort_on_error=0 ./netlinktest
 
 clean:
-	rm -f wifistoretest netlinktest redirecttest fetchtest fetchtest-tsan certtest36 certtest40 certnowriter36 certnowriter40
+	rm -f wifistoretest netlinktest redirecttest fetchtest fetchtest-tsan wifipowertest certtest36 certtest40 certnowriter36 certnowriter40
 
-.PHONY: all run-wifistore run-netlink run-redirect run-fetch run-fetch-tsan run-cert run-cert36 run-cert40 run-certnowriter36 run-certnowriter40 clean
+.PHONY: all run-wifistore run-netlink run-redirect run-fetch run-fetch-tsan run-wifipower run-cert run-cert36 run-cert40 run-certnowriter36 run-certnowriter40 clean

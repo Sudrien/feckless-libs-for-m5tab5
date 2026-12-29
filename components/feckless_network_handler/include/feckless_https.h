@@ -92,6 +92,13 @@ bool feckless_https_fingerprint(char *out, size_t out_size);
 void feckless_https_set_name(const char *name);
 
 /*
+ * Launcher only, not in the ABI: a server started here is running, so
+ * others may look for this device's name. wifi.c asks, before it lets the
+ * radio sleep through their questions (9041).
+ */
+bool feckless_https_serving(void);
+
+/*
  * Launcher only, not in the ABI: add or drop an interface from the mDNS
  * responder's answers. The station and the IDF's predefined interfaces
  * answer by themselves (CONFIG_MDNS_PREDEF_NETIF_STA); an interface with

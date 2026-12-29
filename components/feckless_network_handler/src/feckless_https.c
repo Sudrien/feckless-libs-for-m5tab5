@@ -273,6 +273,10 @@ static void mdns_up(const char *name, uint16_t port)
     xSemaphoreGive(l);
 }
 
+static volatile int s_serving;          /* 9041; written under lock() */
+
+bool feckless_https_serving(void) { return s_serving > 0; }
+
 esp_err_t feckless_https_start(httpd_handle_t *out, const httpd_config_t *cfg, uint16_t port)
 {
     if (!out || !cfg || !port) return ESP_ERR_INVALID_ARG;
@@ -294,6 +298,7 @@ esp_err_t feckless_https_start(httpd_handle_t *out, const httpd_config_t *cfg, u
         SemaphoreHandle_t l = lock();
         xSemaphoreTake(l, portMAX_DELAY);
         s_port = port;
+        s_serving++;
         snprintf(name, sizeof name, "%s", s_name);
         xSemaphoreGive(l);
         mdns_up(name, port);
@@ -304,7 +309,14 @@ esp_err_t feckless_https_start(httpd_handle_t *out, const httpd_config_t *cfg, u
 esp_err_t feckless_https_stop(httpd_handle_t handle)
 {
     if (!handle) return ESP_ERR_INVALID_ARG;
-    return httpd_ssl_stop(handle);
+    const esp_err_t err = httpd_ssl_stop(handle);
+    if (err == ESP_OK) {
+        SemaphoreHandle_t l = lock();
+        xSemaphoreTake(l, portMAX_DELAY);
+        if (s_serving) s_serving--;
+        xSemaphoreGive(l);
+    }
+    return err;
 }
 
 bool feckless_https_fingerprint(char *out, size_t out_size)

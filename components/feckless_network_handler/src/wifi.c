@@ -16,6 +16,9 @@
  * lwip's ip_event_t, so both components are required. esp_sntp.h is the
  * older lower-level interface and declares none of this. */
 #include "esp_netif_sntp.h"
+#include "esp_netif_net_stack.h"  /* 9041: esp_netif_get_netif_impl() */
+#include "lwip/netif.h"
+#include "lwip/pbuf.h"
 #include "esp_mac.h"             /* MACSTR (u-feckless-0085) */
 #include "esp_wifi.h"
 #include "freertos/FreeRTOS.h"
@@ -31,7 +34,9 @@
 #include <time.h>
 #include "wifi.h"
 #include "wifistore.h"
+#include "wifipower.h"           /* 9041 */
 #include "feckless_net.h"
+#include "feckless_https.h"      /* 9041: feckless_https_serving() */
 #include "freertos/event_groups.h"
 
 static const char *TAG = "tab5_wifi";
@@ -420,6 +425,113 @@ static int64_t restart_due_us(void)
     return s_restart_last_us ? s_restart_last_us + RESTART_MIN_GAP_US : 0;
 }
 
+#if CONFIG_FECKLESS_WIFI_POWER_AUTO
+/*
+ * 9041: THE RADIO'S SLEEP, BY WHAT IT CARRIES. wifipower.h is the rule and
+ * the worker applies it once a second while joined.
+ *
+ * What is counted passes through two functions put in front of the station
+ * netif's own, since lwIP's counters are a build option and esp_netif's
+ * are an event a frame. Each has one caller -- frames in, the task that
+ * has them from the C6; out, lwIP's -- so a count has one writer, and a
+ * reader that is a frame behind does no harm.
+ */
+#define POWER_LOOK_MS   1000
+static netif_input_fn      s_netif_in;
+static netif_linkoutput_fn s_netif_out;
+static volatile uint32_t   s_in_bytes, s_in_frames, s_out_bytes, s_out_frames;
+
+/* To one station and not to all: the group bit of its first byte. */
+static bool to_one(const struct pbuf *p) { return p->len && !(*(const uint8_t *)p->payload & 1); }
+
+static err_t count_in(struct pbuf *p, struct netif *n)
+{
+    if (to_one(p)) {
+        s_in_bytes += p->tot_len;
+        s_in_frames++;
+    }
+    return s_netif_in(p, n);            /* which may free it */
+}
+
+static err_t count_out(struct netif *n, struct pbuf *p)
+{
+    if (to_one(p)) {
+        s_out_bytes += p->tot_len;
+        s_out_frames++;
+    }
+    return s_netif_out(n, p);
+}
+
+/* On lwIP's task. At each join: a netif that was added again has its own
+ * two back. */
+static esp_err_t count_frames(void *ctx)
+{
+    struct netif *n = esp_netif_get_netif_impl(ctx);
+    if (!n || !n->input || !n->linkoutput) return ESP_FAIL;
+    if (n->input != count_in) {
+        s_netif_in = n->input;
+        n->input = count_in;
+    }
+    if (n->linkoutput != count_out) {
+        s_netif_out = n->linkoutput;
+        n->linkoutput = count_out;
+    }
+    return ESP_OK;
+}
+
+static volatile bool s_power_new;       /* joined since the last look */
+static volatile bool s_counted;         /* and its frames are */
+
+/* The worker's. A radio that will not have a mode is left alone until the
+ * next join: C6 firmwares differ. Skipped, not waited for, while the radio
+ * is being switched. */
+static void power_look(void)
+{
+    static wifipower_t p;
+    static wifi_ps_type_t set;
+    static bool refused;
+    static uint32_t bytes, frames;
+    static int64_t at_us;
+    static const char *const word[] = { "normal", "busy", "quiet" };
+    static const wifi_ps_type_t ps[] = {
+        [WIFIPOWER_NORMAL] = WIFI_PS_MIN_MODEM, [WIFIPOWER_BUSY] = WIFI_PS_NONE, [WIFIPOWER_QUIET] = WIFI_PS_MAX_MODEM,
+    };
+    if (!s_connected || !s_counted || !s_lock || xSemaphoreTake(s_lock, 0) != pdTRUE) return;
+    if (!s_up || !s_connected) {
+        xSemaphoreGive(s_lock);
+        return;
+    }
+    const int64_t now = esp_timer_get_time();
+    const uint32_t b = s_in_bytes + s_out_bytes, f = s_in_frames + s_out_frames;
+    if (s_power_new) {
+        s_power_new = false;
+        p = (wifipower_t){ 0 };
+        refused = false;
+        const esp_err_t err = esp_wifi_get_ps(&set);
+        if (err == ESP_OK) ESP_LOGI(TAG, "radio sleep: the driver has mode %d", (int)set);
+        else               ESP_LOGW(TAG, "radio sleep: its mode is not known (%s)", esp_err_to_name(err));
+        if (err != ESP_OK) set = (wifi_ps_type_t)-1;
+    } else if (!refused) {
+        const wifipower_mode_t m = wifipower_step(&p, b - bytes, f - frames, (uint32_t)((now - at_us) / 1000),
+                                                  s_ap_on, feckless_https_serving());
+        if (ps[m] != set) {
+            const esp_err_t err = esp_wifi_set_ps(ps[m]);
+            refused = err != ESP_OK;
+            if (refused) {
+                ESP_LOGW(TAG, "radio sleep: %s refused (%s); left alone", word[m], esp_err_to_name(err));
+            } else {
+                set = ps[m];
+                ESP_LOGI(TAG, "radio sleep: %s", word[m]);
+            }
+        }
+    }
+    bytes = b;
+    frames = f;
+    at_us = now;
+    xSemaphoreGive(s_lock);
+}
+#endif
+
 /* Defined below; the worker is declared here because wifi_init() has to
  * create the task before the reader exists in the file. */
 esp_err_t wifi_apply_settings(void);
@@ -446,6 +558,10 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
          * come from, and something between boot and the first large
          * cover takes 41 KB of it. */
         if (feckless_net_hooks()->heap_note) feckless_net_hooks()->heap_note("station up");
+#if CONFIG_FECKLESS_WIFI_POWER_AUTO
+        s_counted = s_sta_netif && esp_netif_tcpip_exec(count_frames, s_sta_netif) == ESP_OK;
+        s_power_new = true;
+#endif
         s_connected = true;
         if (s_join_bits) xEventGroupSetBits(s_join_bits, JOIN_GOT_IP);
         /* The one call site NTP was waiting for. sntp_start() checks the
@@ -976,6 +1092,9 @@ static void connect_saved(bool force)
 static void wifi_task(void *arg)
 {
     (void)arg;
+#if CONFIG_FECKLESS_WIFI_POWER_AUTO
+    TickType_t looked = 0;      /* 9041: how much of the wait below has gone in looks */
+#endif
     for (;;) {
         /* A wake is a switch press or a radio that has just come up; a
          * timeout is the retry for a player carried back into range. */
@@ -989,7 +1108,23 @@ static void wifi_task(void *arg)
                 wait = 0;
             }
         }
+#if CONFIG_FECKLESS_WIFI_POWER_AUTO
+        /* 9041: while joined the wait is taken a second at a time, with a
+         * look at the traffic after each; what follows it still comes when
+         * the whole of it has gone, or at a wake. (A held restart's wait
+         * is cut early by this, which finds it not due and waits again.) */
+        const TickType_t left = wait > looked ? wait - looked : 0;
+        const bool look = s_connected && left > pdMS_TO_TICKS(POWER_LOOK_MS);
+        bool woke = xSemaphoreTake(s_wake, look ? pdMS_TO_TICKS(POWER_LOOK_MS) : left) == pdTRUE;
+        if (look && !woke) {
+            looked += pdMS_TO_TICKS(POWER_LOOK_MS);
+            power_look();
+            continue;
+        }
+        looked = 0;
+#else
         bool woke = xSemaphoreTake(s_wake, wait) == pdTRUE;
+#endif
         const int64_t now = esp_timer_get_time();
         if (s_restart_req && now >= restart_due_us()) {
             /* 5069: stop and start in order, under the apply lock, so a

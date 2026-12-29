@@ -6275,3 +6275,46 @@ v0.13.8.
 *Checked:* every `make -C` and `cmake -P` in `test.yml` run here: all pass
 but the console's, which needs `sz` (lrzsz) that CI installs and this
 session lacks. *Not checked:* CI itself.
+
+### 9041 -- the Wi-Fi radio sleeps by what it carries
+
+Nothing here had ever set the radio's power save, so it was the driver's
+own mode for everything: `WIFI_PS_MIN_MODEM`, by ESP-IDF 6.1's header.
+`wifi.c`'s worker now looks at the traffic once a second while joined and
+picks one of three. The network stays joined in all of them.
+
+| | Mode | When |
+|---|---|---|
+| busy | `WIFI_PS_NONE` | 50 KB/s and up, and 5 s after; or our own AP is up |
+| normal | `WIFI_PS_MIN_MODEM` | anything less: a radio station, a remote's press |
+| quiet | `WIFI_PS_MAX_MODEM` | a minute with under 3 frames in any second |
+
+- **The rule is `include/wifipower.h`**, pure and host-tested. What is
+  counted is frames to or from this station and not broadcasts, which
+  never stop; they are counted by two functions put in front of the
+  station netif's `input` and `linkoutput`, on lwIP's task, at each join.
+- **Never quiet while a page is served.** ESP-IDF's Wi-Fi guide says the
+  maximum mode may lose broadcasts, and those are how a phone finds
+  `<name>.local` and this address (mDNS, ARP).
+  `feckless_https_serving()` is new for it: launcher only, not in the ABI.
+  So with a remote's page on, this is busy and normal only.
+- **`listen_interval` is left at 0**, three beacons; the join and its
+  measured retry are as they were.
+- **A refusal is taken once**: a C6 whose firmware will not have a mode is
+  left alone until the next join, with one line in the log.
+- **The log**: `radio sleep: the driver has mode N` at each join (0 none,
+  1 minimum, 2 maximum), then a line for each change.
+- **`CONFIG_FECKLESS_WIFI_POWER_AUTO`**, on by default, is the component's
+  first Kconfig. Off is what was there before 9041, for measuring one
+  against the other.
+
+No exported name changes, so an app gets it from its launcher, or from the
+shim of its standalone image.
+
+*Checked:* `make -C components/feckless_network_handler/test`, with
+wifipowertest new; `wifi.c`'s own counting and applying run on a PC
+against a fake driver (each mode reached and left, a second join, a netif
+made again, a refusal); both sources compiled for esp32p4 with IDF 6.1's
+flags, the option on and off, with stand-ins for `esp_hosted`'s and
+`mdns`'s headers. *Not checked:* a linked firmware; a Tab5: whether the
+C6's firmware takes the modes, and what any of it is worth in battery.

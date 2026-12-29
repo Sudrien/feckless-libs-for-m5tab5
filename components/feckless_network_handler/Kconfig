@@ -1,0 +1,11 @@
+menu "feckless_network_handler"
+    config FECKLESS_WIFI_POWER_AUTO
+        bool "Let the Wi-Fi radio sleep by how much it is used"
+        default y
+        help
+            Awake for a download, ESP-IDF's minimum modem sleep for
+            anything less, its maximum after a minute in which nothing was
+            said to or by this station. The network stays joined in all of
+            them (wifipower.h). Off, the driver's own mode is left as it
+            is: for measuring one against the other.
+endmenu
